@@ -6,7 +6,7 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>466</width>
+    <width>370</width>
     <height>837</height>
    </rect>
   </property>
@@ -167,7 +167,7 @@
             <rect>
              <x>0</x>
              <y>0</y>
-             <width>421</width>
+             <width>325</width>
              <height>770</height>
             </rect>
            </property>
@@ -806,7 +806,7 @@
             <rect>
              <x>0</x>
              <y>0</y>
-             <width>426</width>
+             <width>330</width>
              <height>754</height>
             </rect>
            </property>
@@ -829,23 +829,23 @@
              <string>TextLabel</string>
             </property>
            </widget>
-           <widget class="QWidget" name="">
+           <widget class="QWidget" name="layoutWidget">
             <property name="geometry">
              <rect>
-              <x>10</x>
-              <y>10</y>
-              <width>407</width>
+              <x>11</x>
+              <y>11</y>
+              <width>303</width>
               <height>32</height>
              </rect>
             </property>
             <layout class="QHBoxLayout" name="horizontalLayout_4">
              <item>
-              <widget class="QPushButton" name="pb_Country_i">
+              <widget class="QPushButton" name="pb_Country_info">
                <property name="text">
                 <string/>
                </property>
                <property name="icon">
-                <iconset resource="../resources/icon_find_center.qrc">
+                <iconset>
                  <normaloff>:/newPrefix/plugin.icons/help.svg</normaloff>:/newPrefix/plugin.icons/help.svg</iconset>
                </property>
               </widget>
@@ -864,7 +864,7 @@
                 <string/>
                </property>
                <property name="icon">
-                <iconset resource="../resources/icon_find_center.qrc">
+                <iconset>
                  <normaloff>:/newPrefix/plugin.icons/zoom_to_rect.svg</normaloff>:/newPrefix/plugin.icons/zoom_to_rect.svg</iconset>
                </property>
                <property name="checkable">
@@ -876,7 +876,10 @@
               </widget>
              </item>
              <item>
-              <widget class="QLineEdit" name="le_Country">
+              <widget class="ClickableLineEdit" name="le_Country">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
                <property name="font">
                 <font>
                  <pointsize>12</pointsize>
@@ -887,6 +890,216 @@
                </property>
                <property name="toolTip">
                 <string>Country finded</string>
+               </property>
+               <property name="text">
+                <string>BLA-BLA</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+           <widget class="QWidget" name="layoutWidget_2">
+            <property name="geometry">
+             <rect>
+              <x>10</x>
+              <y>50</y>
+              <width>303</width>
+              <height>32</height>
+             </rect>
+            </property>
+            <layout class="QHBoxLayout" name="horizontalLayout_5">
+             <item>
+              <widget class="QPushButton" name="pb_City_info">
+               <property name="text">
+                <string/>
+               </property>
+               <property name="icon">
+                <iconset>
+                 <normaloff>:/newPrefix/plugin.icons/help.svg</normaloff>:/newPrefix/plugin.icons/help.svg</iconset>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="pb_City_center">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
+               <property name="font">
+                <font>
+                 <kerning>false</kerning>
+                </font>
+               </property>
+               <property name="text">
+                <string/>
+               </property>
+               <property name="icon">
+                <iconset>
+                 <normaloff>:/newPrefix/plugin.icons/zoom_to_rect.svg</normaloff>:/newPrefix/plugin.icons/zoom_to_rect.svg</iconset>
+               </property>
+               <property name="checkable">
+                <bool>false</bool>
+               </property>
+               <property name="autoDefault">
+                <bool>false</bool>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="ClickableLineEdit" name="le_City">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
+               <property name="font">
+                <font>
+                 <pointsize>12</pointsize>
+                </font>
+               </property>
+               <property name="cursor">
+                <cursorShape>ArrowCursor</cursorShape>
+               </property>
+               <property name="toolTip">
+                <string>Country finded</string>
+               </property>
+               <property name="text">
+                <string>BLA-BLA</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+           <widget class="QWidget" name="layoutWidget_3">
+            <property name="geometry">
+             <rect>
+              <x>10</x>
+              <y>90</y>
+              <width>303</width>
+              <height>32</height>
+             </rect>
+            </property>
+            <layout class="QHBoxLayout" name="horizontalLayout_6">
+             <item>
+              <widget class="QPushButton" name="pb_Road_info">
+               <property name="text">
+                <string/>
+               </property>
+               <property name="icon">
+                <iconset>
+                 <normaloff>:/newPrefix/plugin.icons/help.svg</normaloff>:/newPrefix/plugin.icons/help.svg</iconset>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="pb_Road_center">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
+               <property name="font">
+                <font>
+                 <kerning>false</kerning>
+                </font>
+               </property>
+               <property name="text">
+                <string/>
+               </property>
+               <property name="icon">
+                <iconset>
+                 <normaloff>:/newPrefix/plugin.icons/zoom_to_rect.svg</normaloff>:/newPrefix/plugin.icons/zoom_to_rect.svg</iconset>
+               </property>
+               <property name="checkable">
+                <bool>false</bool>
+               </property>
+               <property name="autoDefault">
+                <bool>false</bool>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="ClickableLineEdit" name="le_Road">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
+               <property name="font">
+                <font>
+                 <pointsize>12</pointsize>
+                </font>
+               </property>
+               <property name="cursor">
+                <cursorShape>ArrowCursor</cursorShape>
+               </property>
+               <property name="toolTip">
+                <string>Country finded</string>
+               </property>
+               <property name="text">
+                <string>BLA-BLA</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+           <widget class="QWidget" name="layoutWidget_4">
+            <property name="geometry">
+             <rect>
+              <x>10</x>
+              <y>130</y>
+              <width>303</width>
+              <height>32</height>
+             </rect>
+            </property>
+            <layout class="QHBoxLayout" name="horizontalLayout_7">
+             <item>
+              <widget class="QPushButton" name="pb_Houseno_info">
+               <property name="text">
+                <string/>
+               </property>
+               <property name="icon">
+                <iconset>
+                 <normaloff>:/newPrefix/plugin.icons/help.svg</normaloff>:/newPrefix/plugin.icons/help.svg</iconset>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="pb_Houseno_center">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
+               <property name="font">
+                <font>
+                 <kerning>false</kerning>
+                </font>
+               </property>
+               <property name="text">
+                <string/>
+               </property>
+               <property name="icon">
+                <iconset>
+                 <normaloff>:/newPrefix/plugin.icons/zoom_to_rect.svg</normaloff>:/newPrefix/plugin.icons/zoom_to_rect.svg</iconset>
+               </property>
+               <property name="checkable">
+                <bool>false</bool>
+               </property>
+               <property name="autoDefault">
+                <bool>false</bool>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="ClickableLineEdit" name="le_Houseno">
+               <property name="enabled">
+                <bool>true</bool>
+               </property>
+               <property name="font">
+                <font>
+                 <pointsize>12</pointsize>
+                </font>
+               </property>
+               <property name="cursor">
+                <cursorShape>ArrowCursor</cursorShape>
+               </property>
+               <property name="toolTip">
+                <string>Country finded</string>
+               </property>
+               <property name="text">
+                <string>BLA-BLA</string>
                </property>
               </widget>
              </item>
@@ -948,7 +1161,7 @@
             <rect>
              <x>0</x>
              <y>0</y>
-             <width>426</width>
+             <width>330</width>
              <height>218</height>
             </rect>
            </property>
@@ -1106,7 +1319,7 @@
                <rect>
                 <x>0</x>
                 <y>0</y>
-                <width>402</width>
+                <width>306</width>
                 <height>379</height>
                </rect>
               </property>
@@ -1293,9 +1506,12 @@
    <header>QGIS_VDO</header>
    <container>1</container>
   </customwidget>
+  <customwidget>
+   <class>ClickableLineEdit</class>
+   <extends>QLineEdit</extends>
+   <header>QGIS_VDO</header>
+  </customwidget>
  </customwidgets>
-  <resources>
-   <!-- <include location="../resources/icon_find_center.qrc"/> -->
-  </resources>
+ <resources/>
  <connections/>
 </ui>

@@ -253,7 +253,7 @@ class block_0x0A(block_base):
 
     def get_moreinfo(self, ptr: int) -> MORE_INFO_0xA:
         """ """
-        mi_size = 56 if self.dbrev == 34 else 44
+        mi_size = 56 if self.dbrev == 34 else 44        # TODO: read sizes MORE_INFO_0xA from 0x12
         buf = self.read(ptr, mi_size)
         moreinfo = MORE_INFO_0xA(buf, self)
         return moreinfo

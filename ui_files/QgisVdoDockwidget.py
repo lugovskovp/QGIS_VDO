@@ -9,7 +9,7 @@ from typing import cast
 
 from qgis.PyQt import QtWidgets, uic
 from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import (QRadioButton, QButtonGroup,
+from qgis.PyQt.QtWidgets import (QRadioButton, QButtonGroup, QDialog,
                                  QPushButton, QMessageBox, QCheckBox)
 from qgis.core import (Qgis, QgsProject, QgsVectorLayer, QgsLayerTreeLayer,
                        QgsLayerTreeGroup, QgsCoordinateTransform, QgsFeatureRequest
@@ -46,6 +46,8 @@ from QGIS_VDO.ui_files import (
     DrawPacketShapes,
     DrawPacketLines,
     DrawPacketPOIs,
+    ClickableLineEdit,
+    CitroenKbdDialog,
 )
 from QGIS_VDO.ui_files.drawing import getCrsProjection, getLayer
 
@@ -93,6 +95,9 @@ GROUP_CONFIG = {
     11: {'name': 'Scale 5', 'category': 'scale', 'sort_num': 5},
 }
 
+# Порядок отображения адресной информации
+ADDR_ORDER = ["COUNTRY", "CITY", "ROAD", "HOUSENO"]
+
 # Порядок категорий в rootGroup сверху вниз: POIs -> Scale 0-5 -> Routes 0-3
 CATEGORY_ORDER = ['poi', 'scale', 'routes']
 
@@ -131,10 +136,15 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
         icon_zoom = QIcon(os.path.join(PATH_ICON, 'zoom_to_rect.svg'))
         icon_help = QIcon(os.path.join(PATH_ICON, 'help.svg'))
 
-        if hasattr(self, 'pb_Country_center'):
-            self.pb_Country_center.setIcon(icon_zoom)
-        if hasattr(self, 'pb_Country_i'):
-            self.pb_Country_i.setIcon(icon_help)
+        for itm in self.addr_ui:
+            # self.addr_ui[itm]["line"].setReadOnly(True)
+            self.addr_ui[itm]["center"].setIcon(icon_zoom)
+            self.addr_ui[itm]["info"].setIcon(icon_help)
+
+        # if hasattr(self, 'pb_Country_center'):
+        #     self.pb_Country_center.setIcon(icon_zoom)
+        # if hasattr(self, 'pb_Country_info'):
+        #     self.pb_Country_info.setIcon(icon_help)
 
     def __init__(self, parent_plugin, iface, parent=None):
         """Constructor."""
@@ -145,8 +155,11 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
         # http://doc.qt.io/qt-5/designer-using-a-ui-file.html
         # widgets-and-dialogs-with-auto-connect
         self.iface = iface
+        self.vdo = parent_plugin.vdo        # vdo  VDO_FILE
         # отрисовать
         self.setupUi(self)
+
+        self._init_addr_ui()
 
         # Иконки (qrc убран из UI-файла, задаём в коде)
         self._setupIcons()
@@ -158,33 +171,72 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
         # Восстановить из настроек видимость groupBoxes
         self._restoreGroupBoxVisibility()
 
-        # vdo
-        self.vdo = parent_plugin.vdo
+        # init tabs
         if not self.vdo.is_empty:
-            # >>> tab_info
-            self._initTabInfo()
-
-            # >>> tab_addr
-            self._initTabAddr()
-
-            # >>> tab_topo
-            self._initTabTopo()
-
-            # >>> tab_topo
-            self._initTabBlock()
+            self._initTabInfo()     # >>> tab_info
+            self._initTabAddr()     # >>> tab_addr
+            self._initTabTopo()     # >>> tab_topo
+            self._initTabBlock()    # >>> tab_block
 
             # привязать pb_Action
             # self.pb_Action.clicked.connect(self.pbActionEvent)
             # ----------------------------------------------
-            pass
         else:   # if self.vdo.is_empty:
             # TODO: vdo None -> make unactive groupbox?
             pass
+
         # DEBUG привязать pb_DebugClearVDO
         self.pb_DebugClearVDO.clicked.connect(self.pb_DebugClearVDOevent)
 
         pass    # def __init__(self, parent_plugin, iface, parent=None):
 
+    def _init_addr_ui(self):
+        self.dialog_result = {
+            "start": None,
+            "history": [],
+            "result": None,
+        }
+        # ch_idx block of countryes? const for country
+        fl_idx_country = self.vdo.get_block(0).get_farlist_ch_country()
+        self.addr_ui = {
+            "COUNTRY": {
+                "next_level": "CITY",                         # visiability level
+                "line": self.le_Country,            # line edit
+                "info": self.pb_Country_info,       # push button show info
+                "center": self.pb_Country_center,   # push button center
+                "start": (fl_idx_country.bladdr, fl_idx_country.list),   # start BLADDR, LIST
+                "result": None,                     # address block BLADDR, LIST to next level
+                "history": [],                      # ch key sequence
+            },
+            "CITY": {
+                "next_level": "ROAD",
+                "line": self.le_City,
+                "info": self.pb_City_info,
+                "center": self.pb_City_center,
+                "start": None,
+                "result": None,
+                "history": [],
+            },
+            "ROAD": {
+                "next_level": "HOUSENO",
+                "line": self.le_Road,
+                "info": self.pb_Road_info,
+                "center": self.pb_Road_center,
+                "start": None,
+                "result": None,
+                "history": [],
+            },
+            "HOUSENO": {
+                "next_level": "",
+                "line": self.le_Houseno,
+                "info": self.pb_Houseno_info,
+                "center": self.pb_Houseno_center,
+                "start": None,
+                "result": None,
+                "history": [],
+            },
+        }
+    
     def tr(self, message: str) -> str:
         """Translate a string."""
         return QCoreApplication.translate('VDOExplorerPlugin', message)
@@ -298,12 +350,59 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
         self.textBrowser_info.setPlainText(bl_bibliogr.str_information)
 
     def _initTabAddr(self) -> None:
-        """
-        Инициализация вкладки Address
-        
-        """
+        """Инициализация вкладки Address"""
 
+        self.le_Country: ClickableLineEdit  # QLineEdit
+        # После setupUi()
+        # self.le_Country.clicked.connect(lambda: print("Клик!"))
+        for itm in self.addr_ui:
+            self.addr_ui[itm]["line"].setReadOnly(True)
+            self.addr_ui[itm]["line"].clicked.connect(self._on_line_clicked)
+
+        # self.le_Country.setReadOnly(True)  # блокирует ввод, но клики работают
+        # self.le_City.setReadOnly(True)
+
+        # self.le_Country.clicked.connect(self._on_line_clicked)
+        # self.le_City.clicked.connect(self._on_line_clicked)
         pass
+
+    def _on_line_clicked(self):
+        """# CitroenKbdDialog"""
+        sender = self.sender()  # экземпляр ClickableLineEdit, из которого пришёл клик
+        if isinstance(sender, ClickableLineEdit):
+            # определить keylevel - какого уровня итем
+            keylevel = None
+            for (kl, v) in self.addr_ui.items():
+                if v["line"] == sender:
+                    keylevel = kl
+                    break
+
+            if keylevel is None:
+                return
+
+            dlg = CitroenKbdDialog.create(self, keylevel)
+            if dlg is not None:
+                if dlg.exec() == QDialog.Accepted:
+                    # логика «Принято»
+                    (nxt_start_bladr, nxt_start_list, text) = self.dialog_result["result"]
+                    self.addr_ui[keylevel]["result"] = self.dialog_result["result"]
+                    self.dialog_result["result"] = None
+                    self.addr_ui[keylevel]["history"] = self.dialog_result["history"]
+                    self.dialog_result["history"] = []
+                    self.addr_ui[keylevel]["line"].setText(text)
+                    # остальные результаты - в следующем
+                    next_level = self.addr_ui[keylevel]["next_level"]
+                    self.addr_ui[next_level]["start"] = (nxt_start_bladr, nxt_start_list)
+
+                    # lst = self.addr_ui.keys()
+                    # idx_next_level = self.addr_ui[keylevel]["next_level"] + 1
+                    # next_level_key = lst[idx_next_level]
+
+                else:
+                    # Rejected или Cancel
+                    print("Диалог закрыт без подтверждения")
+
+                pass
 
     def _initTabTopo(self) -> None:
         """
@@ -330,17 +429,9 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
             rb = self.tabWidget.findChild(QRadioButton, rb_name)
             # Изменить подпись: номер scale, value_a, масштаб от и до
             sc: SCALE = self.scales[scale_id]
-            # rb.setText("{}  {}: {} - {}".format(scale_id, sc.value_a, sc.zoom_from, sc.zoom_to))  # noqa
             rb.setText("{}  {}: {} - {}".format(scale_id, _get_group_name(scale_id), sc.zoom_from, sc.zoom_to))  # noqa
             # Установить enabled|disabled
             rb.setEnabled(not sc.is_empty)
-            # TODO: а не излишне ли?
-            # параллельно с rb создаём группы масштабов для отображения.
-            # УПД - не создаём, issue 85
-            # if not sc.is_empty:
-            #     gr_name = SCALE_GROUP_NAME_PREFIX + str(scale_id)
-            #     if not (root.findGroup(gr_name)):
-            #         root.insertGroup(-2, gr_name)
             # добавляем в группу rb
             self.button_group_scale.addButton(rb, scale_id)
             pass

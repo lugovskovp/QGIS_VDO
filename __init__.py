@@ -94,8 +94,8 @@ except ImportError:
 
 # Импорты UI делаем строго ПОСЛЕ блока установки зависимостей
 try:
-    from QGIS_VDO.ui_files import AnimatedGroupBox       # noqa
-except ImportError as e:
+    from QGIS_VDO.ui_files import AnimatedGroupBox, ClickableLineEdit       # noqa
+except ImportError as e:    # pragma: no cover
     logger.error(f"Ошибка импорта UI компонентов плагина: {e}")
 
 

@@ -52,7 +52,7 @@ T_NoContext = TypeVar('T_NoContext', COORD, CH_IDX)
 
 
 class block_base(BYTESTRUCT):
-    """Родительский класс для любого блока данных карты с оптимизированной структурой."""
+    """Родительский класс для любого блока данных карты."""
 
     __slots__ = ('vdo', 'is_unpacked', '_head_cached', 'type', 'type_name')
 

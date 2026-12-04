@@ -264,27 +264,27 @@ class VDO_FILE:
         """Гарантируем закрытие дескриптора при сборке мусора."""
         self.close()
 
-    def get_bladdr(self, bladdr: Union[int, 'BLADDR']) -> 'BLADDR':
+    def get_bladdr(self, int_bladr_or_bytes: Union[int, 'BLADDR']) -> 'BLADDR':
         """Возвращает экземпляр BLADDR, привязанный к текущему vdo context."""
-        if isinstance(bladdr, int):
-            buffer = struct_UINT.pack(bladdr)
+        if isinstance(int_bladr_or_bytes, int):
+            buffer = struct_UINT.pack(int_bladr_or_bytes)
         else:
-            buffer = bladdr._raw
+            buffer = int_bladr_or_bytes._raw
         return BLADDR(buffer, self)
 
-    def get_block(self, addr: Union[int, 'BLADDR'], *args: Any) -> Any | None:
+    def get_block(self, bladr_or_offset: Union[int, 'BLADDR'], *args: Any) -> Any | None:
         """Возвращает экземпляр динамического блока по смещению."""
-        if self.is_empty or addr is None:
+        if self.is_empty or bladr_or_offset is None:
             return None
         
-        if isinstance(addr, int):
-            offset = addr
-        elif isinstance(addr, BLADDR):
-            if addr.isZero:
+        if isinstance(bladr_or_offset, int):
+            offset = bladr_or_offset
+        elif isinstance(bladr_or_offset, BLADDR):
+            if bladr_or_offset.isZero:
                 return None
-            offset = addr.blocknumber * self.segsize
+            offset = bladr_or_offset.blocknumber * self.segsize
         else:
-            raise ValueError(f"Неверный тип адреса {type(addr)}: ожидается int или BLADDR")
+            raise ValueError(f"Неверный тип адреса {type(bladr_or_offset)}: ожидается int или BLADDR")
 
         head_bytes = self.read(offset, BLSTART.size)
         if len(head_bytes) < BLSTART.size:

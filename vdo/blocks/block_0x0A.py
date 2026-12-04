@@ -4,72 +4,45 @@ CH_country = 0x0b  # fully parsed chars idxs
 
 lzw packeble
 """
+from __future__ import annotations
+
+
 import struct
 
-from typing import Iterator
-
 from QGIS_VDO.vdo.block_base import block_base
-from QGIS_VDO.vdo.datatypes import BYTESTRUCT, BLADDR, LIST, FAR_LIST, VDO_FILE
-from QGIS_VDO.vdo.datatypes import OFFSET_TOC
-from QGIS_VDO.vdo.enums import en_CARINET_LANGUAGE, en_POI_CAT, en_TeleAtlasRegion
-from QGIS_VDO.vdo.consts import struct_ADDR_BRIF
+from QGIS_VDO.vdo.block_base_address import BRIF_ADDR, MORE_INFO_ADDR, ADDRESS
+from QGIS_VDO.vdo.datatypes import BLADDR, LIST     # BYTESTRUCT, , FAR_LIST, VDO_FILE
+from QGIS_VDO.vdo.enums import en_TeleAtlasRegion   # en_CARINET_LANGUAGE, en_POI_CAT,
 
 
-class BRIF_ADDR(BYTESTRUCT):
-    '''
-    BRIF_0xA    byte[8]
-    Args:
-        buffer: byteadday длиной >= 8
-        baseoffset: offset блока, в котором работаем
-    Attributes:
-        0: PSTR    WORD pstr_name nearPtr to 0-ended str
-        2: byte    is_alias - flag alias or main name
-        3: byte    en_native_lang - enum country native language
-        4: const ushort    zero(0)  allways 0
-        6: WORD      p_moreinfo near ptr to item of MORE_INFO_0xA
-        tst = BRIF_0xA(b'\x00\x10\x01\x07\x00\x00\x01\x00')
-    '''
-        
-    size: int = struct_ADDR_BRIF.size       # 8
-
-    def __init__(self, buffer: bytearray, parent: block_base) -> None:
-        super().__init__(buffer, struct_ADDR_BRIF.size)       # 8 - self.bytescnt
-        self.parent = parent
-        (self.pstr_name, self.bitemask, self.en_lang, self.pstr_location, self.ptr_info) = \
-            struct_ADDR_BRIF.unpack_from(self._raw)
-        self.name = parent.read_str(self.pstr_name)
-        self.location = '' if not self.pstr_location else parent.read_str(self.pstr_name)
-
-    def __repr__(self):
-        repr = f"{self.bitemask:02X} {self.name}:{self.location} [{self.native_lang}]"
-        return repr
-
-    @property
-    def native_lang(self) -> str:
-        """ На каком языке разговаривают в стране """
-        try:
-            lang = en_CARINET_LANGUAGE(self.en_lang).name
-        except ValueError:          # Exception as e:
-            lang = f"ValueError: {self.en_lang} <<< not found in CARINET_LANGUAGE"
-        return lang
-
-
-class BRIF_0xA(BRIF_ADDR):
-    """
-    """
-    def __init__(self, buffer: bytearray, parent: block_base) -> None:
-        super().__init__(buffer, parent)
-
-    @property
-    def is_alias(self) -> bool:
-        """ Is brif alias (oesterreich is alias for österreich) """
-        return self.bitemask == 1
+# OFFSET_MORE_P_POI_CAT = 24      # offset 24: LIST to poi categories
+OFFSET_MORE_NEXT_CHIDX = 0      # offset 0: FAR_LIST на блок CH_city = 0x0d, ch_idx_cityes
 
 
 # -------------------------------------------------------------------------
 
+class block_0x0A(ADDRESS):
+    """ CH_country type 0x0b  # fully parsed chars idxs """
 
-class MORE_INFO_0xA(BYTESTRUCT):
+    def __init__(self, bl_addr: BLADDR) -> None:
+        super().__init__(bl_addr)
+
+    def read_brif(self, ptr: int) -> BRIF_0xA:
+        """ return one BRIF w is_alias bitemask from near offset ptr"""
+        brif = BRIF_0xA(self.read(ptr, BRIF_0xA.size))
+        return brif
+
+    def get_moreinfo(self, ptr: int) -> MORE_INFO_0xA:
+        """ """
+        mi_size = 56 if self.dbrev == 34 else 44        # TODO: read sizes MORE_INFO_0xA from 0x12
+        buf = self.read(ptr, mi_size)
+        moreinfo = MORE_INFO_0xA(buf, self)
+        return moreinfo
+
+
+# -------------------------------------------------------------------------
+
+class MORE_INFO_0xA(MORE_INFO_ADDR):
     '''
     # noqa: E501, W291
     MORE_INFO_0xA  2+4+1+2+1+1 |+ 3 *DWORD (byte[56=38h]in34, 
@@ -87,8 +60,23 @@ class MORE_INFO_0xA(BYTESTRUCT):
             28: ushort speed_limit[4]; 
         36: +WORD    is_island   1 - Это же остров!
         38: +WORD    is_DeutchBorder       1 - Страна - часть Евросоюза (или шенгена? вопрос...)
+                            bmw - 2013 - Дания=0, но в ЕС с 1973
+                            Дания - страна 1го въезда по шенгену
+                            вообще общего - только что граничат с Германией и все в шенгене
         40: +WORD    en_eng_strname - enum United Nations - номер в списке стран ООН 
                                 (на актуальный составлению год) United Nations
+        Предоставленный вами список база данных европейских стран из автомобильной 
+        навигационной системы (вероятнее всего, карт семейства TeleAtlas).
+        Это можно легко определить по техническим признакам структуры списка:
+        Наличие Ватикана (id 229), Монако (id 141), Сан-Марино (id 183) и Андорры (id 5): 
+        Эти микрогосударства включены в список, так как они нанесены на дорожные карты Европы, 
+        хотя Ватикан не является членом ООН (имеет статус постоянного наблюдателя).
+        Специфические ID: Числа рядом с названиями — это внутренние системные идентификаторы 
+        регионов навигационного диска или прошивки, а не официальные коды ООН или ISO.
+        Ошибки кодировки: Символы вроде espańa (Испания) и cittŕ (Ватикан) выдают классический 
+        сбой расширенной кодировки ASCII (Latin-1 / ISO-8859-1), которая использовалась в старых 
+        бортовых компьютерах автомобилей в конце 2000-х — первой половине 2010-х годов
+
         WORD align
         if ver 34
             44: WORD align
@@ -102,19 +90,23 @@ class MORE_INFO_0xA(BYTESTRUCT):
     def __init__(self, buffer: bytearray, parent: block_base) -> None:
         self.size = 56 if parent.dbrev == 34 else 44
         super().__init__(buffer, self.size)       # 8 - self.bytescnt
+        # self.parent_p_poi_cat = OFFSET_MORE_P_POI_CAT     # parent value needed for init, 24
+        self.parent_p_ch_idx = OFFSET_MORE_NEXT_CHIDX     # parent value needed for init, 0
         self.parent = parent
+        #
+        # offset 36: +WORD    was is_island   1 - Это же остров!
+        self.is_left_hand = self.ushort(36) == 1
+        # offset 38: +WORD    is_DeutchBorder
+        self.is_DeutchBorder = self.ushort(38) == 1
+        # offset 40: +WORD    en_eng_strname - enum United Nations - номер в списке стран ООН?
+        self.en_region = en_TeleAtlasRegion(self.ushort(40))
+        # offset 46: DWORD alpha_2_ISO3166_1 - 2-3 ch и 0 последний (nl, pl, ru, cz и т.п.)
+        self.ISO_code = self.read_str(46)
+        # offset 24: +DWORD   pl_addinfo LIST на POI_CATEGORY
+        self.li_poicat = LIST(self.read(24, LIST.size))
 
     @property
-    def ch_idx_cityes(self) -> FAR_LIST:
-        """
-        ch_idx - на НАИМЕНОВАНИЯ городов страны (каждый может писаться по-разному)
-        offset 0: FAR_LIST на блок CH_city = 0x0d, ch_idx_cityes
-        """
-        # return self.parent.farlist(0)
-        return FAR_LIST(self._raw[:FAR_LIST.size], self.parent.vdo)
-
-    @property
-    def c1c2c3c4(self) -> tuple:
+    def const_c1c2c3c4(self) -> tuple:
         """ offset 8
         Returns:
             8: const DWORD =11; 12: const DWORD =22
@@ -129,18 +121,9 @@ class MORE_INFO_0xA(BYTESTRUCT):
             # вообще это константы
             raise ValueError(c1, c2, c3, c4, "траблема: 11, 22, 33, 44?")
         return (c1, c2, c3, c4)
-    
-    @property
-    def li_poi_categories(self) -> LIST:
-        """
-        offset 24
-        24: +DWORD   pl_addinfo LIST на POI_CATEGORY
-        (напр, архитектура, музеи, порты, парки и т.п)
-        """
-        return LIST(self.read(24, LIST.size))
 
     @property
-    def co1co2(self) -> tuple:
+    def const_co1co2(self) -> tuple:
         """ offset 28
         Returns:
             28: const DWORD =0x01f4012c(dec 32768300); 32768 2^{15}, max short integer
@@ -155,123 +138,29 @@ class MORE_INFO_0xA(BYTESTRUCT):
         return (co1, co2)
 
     @property
-    def is_island(self) -> bool:
-        """
-        36: +WORD    is_island   1 - Это же остров!
-        """
-        return self.ushort(36) == 1
-
-    @property
-    def is_DeutchBorder(self) -> bool:
-        """
-        38: +WORD    is_DeutchBorder
-            1 - Страна - часть Евросоюза (или шенгена? вопрос...)
-        bmw - 2013 - Дания=0, но в ЕС с 1973
-        Дания - страна 1го въезда по шенгену
-        вообще общего - только что граничат с Германией и все в шенгене
-        """
-        return self.ushort(38) == 1
-
-    @property
-    def en_region(self):
-        """
-        40: +WORD    en_eng_strname - enum United Nations - номер в списке стран ООН 
-                                (на актуальный составлению год) United Nations
-        # noqa: E501, W291
-        vdoRu
-        Предоставленный вами список база данных европейских стран из автомобильной 
-        навигационной системы (вероятнее всего, карт семейства TeleAtlas).
-        Это можно легко определить по техническим признакам структуры списка:
-        Наличие Ватикана (id 229), Монако (id 141), Сан-Марино (id 183) и Андорры (id 5): 
-        Эти микрогосударства включены в список, так как они нанесены на дорожные карты Европы, 
-        хотя Ватикан не является членом ООН (имеет статус постоянного наблюдателя).
-        Специфические ID: Числа рядом с названиями — это внутренние системные идентификаторы 
-        регионов навигационного диска или прошивки, а не официальные коды ООН или ISO.
-        Ошибки кодировки: Символы вроде espańa (Испания) и cittŕ (Ватикан) выдают классический 
-        сбой расширенной кодировки ASCII (Latin-1 / ISO-8859-1), которая использовалась в старых 
-        бортовых компьютерах автомобилей в конце 2000-х — первой половине 2010-х годов
-        """
-        ret = en_TeleAtlasRegion(self.ushort(40))
-        return ret
-
-    @property
-    def get_ISO_code(self) -> str:
-        """
-        46: DWORD alpha_2_ISO3166_1 - 2-3 ch и 0 последний (nl, pl, ru, cz и т.п.)
-            const DWORD =0x2d2d2d00 (str='---\0')
-        """
-        return self.read_str(46, 4)
-
-    @property
-    def get_c_tail(self) -> str:
+    def const_c_tail_0x2d2d2d00(self) -> str:
         """
         50: const DWORD =0x2d2d2d00 (str='---\0')
         """
-        return self.read_str(50, 4)
-
-    def get_poi_categories(self) -> list:
-        """ Список категорий географических POI """
-        res = []
-        offset = self.li_poi_categories.ptr
-        for i in range(self.li_poi_categories.cnt):
-            res.append(self.parent.get_poi_category(offset))
-            # POI_CATEGORY 3*DWORD = 12
-            offset += 12
-        return res
+        return self.read_str(50)
 
 
 # -------------------------------------------------------------------------
 
-class block_0x0A(block_base):
-    """ CH_country type 0x0b  # fully parsed chars idxs """
 
-    def __init__(self, bl_addr: BLADDR) -> None:
-        super().__init__(bl_addr)
+class BRIF_0xA(BRIF_ADDR):
+    """
+    """
+    def __init__(self, buffer: bytearray) -> None:
+        super().__init__(buffer)
 
     @property
-    def li_toc(self):
-        """ LIST to table of contents """
-        return self.read_list(OFFSET_TOC)
-
-    def get_brifs(self, li: LIST) -> Iterator[BRIF_0xA]:
-        """ Итератор BRIF_0xA из li: ptr-cnt
-        Args:
-            li: LIST - ptr-cnt массива BRIF_0xA
-        Yelds:
-            array: of BRIF_0xA
-        Example:
-            получение CH_IDX:\n
-                for ci in country_block.get_brifs(country_block.li_toc ):
-                    print(ci.ptr_name, ci.native_lang)\n
-
-        """
-        offset = li.ptr
-        for _ in range(li.cnt):
-            brif = BRIF_0xA(self.read(offset, BRIF_0xA.size), self)
-            offset += BRIF_0xA.size
-            yield brif
-
-    def get_moreinfo(self, ptr: int) -> MORE_INFO_0xA:
-        """ """
-        mi_size = 56 if self.dbrev == 34 else 44        # TODO: read sizes MORE_INFO_0xA from 0x12
-        buf = self.read(ptr, mi_size)
-        moreinfo = MORE_INFO_0xA(buf, self)
-        return moreinfo
-
-    def get_poi_category(self, ptr: int) -> tuple:
-        """
-        POI_CATEGORY 3*DWORD = 12
-            QWORD   POIs  FAR_LIST
-            WORD    en_cat_places - enum тип, категория POI
-            WORD    reference_addr_start
-                    В bl type 0x0a - УКАЗЫВАЕТ НА НАЧАЛО СТРОКОВЫХ ДАННЫХ?????
-        """
-        fl_cat_poi = FAR_LIST(self.read(ptr, FAR_LIST.size), self.vdo)
-        en_cat_poi = en_POI_CAT(self.ushort(ptr + 8))  # 8 = 0 + FAR_LIST.size
-        ref_addr = self.ushort(ptr + 12)      # # 8 = 0 + FAR_LIST.size + 4
-        return (fl_cat_poi, en_cat_poi, ref_addr)
+    def is_alias(self) -> bool:
+        """ Is brif alias (oesterreich is alias for österreich) """
+        return self.bitemask & 1
 
 
+# -------------------------------------------------------------------------
 # -------------------------------------------------------------------------
 
 if __name__ == '__main__':
@@ -280,26 +169,13 @@ if __name__ == '__main__':
     from QGIS_VDO.vdo.blocks import block_0x12
     from QGIS_VDO.vdo.blocks import block_0x0B
 
-    vdo2 = VDO_FILE()
-
-    fpath30 = 'c:\\DIY\\VDO\\db_src\\NAV_DB\\carindb'
-    vdo30 = VDO_FILE(fpath30)
-
-    fpath34 = 'c:\\DIY\\VDO\\db_src\\1. BNL_13_14\\carindb'
-    vdo34 = VDO_FILE(fpath34)
-
-    fpathRu = 'c:\\DIY\\VDO\\db_src\\ru_2013\\ru\\carindb'
-    vdoRu = VDO_FILE(fpathRu)
-
-    fpathbmw = 'c:\\DIY\\VDO\\db_src\\bmw34-2010\\DB\\DB_0'
-    vdobmv = VDO_FILE(fpathbmw)
+    from QGIS_VDO.vdo.fixtures_vdo import vdo30, vdo34ee, vdobmv, vdo34bnl, vdoRu  # noqa
 
     vdo = vdobmv
-    #vdo = vdo34
-    #vdo = vdoRu
-    vdo = vdo30
-    bla = BLADDR(b'\x00\x00\x00\x01', vdo)
+    vdo = vdo34bnl
+    # vdo = vdo30
 
+    bla = BLADDR(b'\x00\x00\x00\x01', vdo)
     tos = block_0x12(bla)
 
     # ba0x13 = tos.bladdr_bibliogr
@@ -310,28 +186,32 @@ if __name__ == '__main__':
     ch_country = block_0x0B(ba0x0b)
 
     arr: CH_IDX = []
-    for ch in ch_country.get_indexes(ch_country.li_toc):
-        arr.append(ch)
+    all_idxs = vdo.get_ch_idxs(ch_country.head.bladdr.offset + ch_country.li_toc.ptr,
+                               ch_country.li_toc.cnt)
+    all_keys = list(all_idxs.keys())
+    # for ch in all_idxs:
+    #     arr.append(ch)
 
     # block_0x0A
     # ---------------------------------------------
-
-    country_block = block_0x0A(arr[2].bladdr)
+    (int_bladr, ch, bitmask, int_list) = all_idxs[all_keys[2]]
+    country_block = vdo.get_block(vdo.get_bladdr(int_bladr))     # block_0x0A
+    # country_block = block_0x0A(.bladdr)
 
     # BRIF_0xA
     brif: BRIF_0xA
     all_brifs = []
-    for brif in country_block.get_brifs(country_block.li_toc):
+    categories = []
+    for brif in country_block.iter_brifs(country_block.li_brif):
         all_brifs.append(brif)
-        
         # 2734 ROSSIJA ValueError: 21 < not found in CARINET_LANGUAGE
-        more = country_block.get_moreinfo(brif.p_MORE_INFO_0xA)
+        more = country_block.get_moreinfo(brif.ptr_info)
         # (v1, v2, v3, v4) = more.c1c2c3c4
-        # pc = more.li_poi_categories
-        categories = more.get_poi_categories()
+        categ = country_block.read_poi_categories(more.li_poicat)
+        categories.append(categ)
         #(co1, co2) = more.co1co2()
         #print(brif.get_name(), brif.native_lang, more.is_DeutchBorder)
-        print(brif.get_name(), more.en_region.name)
+        print(brif.name, more.en_region.name, more.li_poicat)
         pass
 
     #

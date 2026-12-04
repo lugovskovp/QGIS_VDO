@@ -554,55 +554,37 @@ class POI_CATEGORY(BYTESTRUCT):
     0     QWORD   POIs  FAR_LIST
     8     WORD    en_POI_CATEGORY - enum тип, категория POI
     10    WORD    reference_addr_start  В 0x0a - УКАЗЫВАЕТ НА НАЧАЛО СТРОКОВЫХ ДАННЫХ '''
+        !!! Из следующего POI_CATEGORY берется reference_addr_start для расчета
     """
     
     # Жестко резервируем память под все атрибуты экземпляра. __dict__ удален.
-    __slots__ = ('fl_POIs', 'poi_type', 'p_str', 'name')
+    __slots__ = ('fl_POIs', 'poi_type', 'li_addinfo')
     
-    size: int = 12  # 3*DWORD = 12 байт
+    size: int = 12  # 3 * DWORD = 12 байт
 
     def __init__(self, buffer: ReadableBuffer, parent_vdo: VDO_FILE) -> None:
         mem_buf = memoryview(buffer)
-        
-        # Передаем буфер в родительский BYTESTRUCT (срез до 12 байт через self.size)
-        super().__init__(mem_buf[:self.size])
-        
+        # Передаем буфер в родительский BYTESTRUCT (срез до 12*2 байт через self.size)
+        super().__init__(mem_buf[:self.size * 2])
         # Оптимизация: берем zero-copy срез напрямую из сохраненного self._raw
         self.fl_POIs = FAR_LIST(self._raw[0:FAR_LIST.size], parent_vdo)
-        
         # Извлекаем тип категории (unsigned short по смещению 8)
         self.poi_type = en_POI_CAT(self.ushort(8))
-        
         # Извлекаем указатель на строковые данные (unsigned short по смещению 10)
-        self.p_str = self.ushort(10)
-        
-        # Инициализируем имя по умолчанию
-        self.name = "Proto. Name set where called"
+        p_addinfo = self.ushort(10)
+        # size addinfo = 12 - empiric: bladdr, list, unk word
+        cnt_addinfo = int((self.ushort(22) - p_addinfo) / 12)
+        # int_li_addinfo = (p_addinfo << 16) + cnt_addinfo
+        self.li_addinfo = LIST(struct_LIST.pack(p_addinfo, cnt_addinfo))
+        # оставляю только один addinfo
+        self._raw = self._raw[:self.size]
 
     def __repr__(self) -> str:
         ''' View while debug value '''
-        return f"{self.poi_type.name} [{self.fl_POIs.hex}] -> 0x{self.p_str:04X}: {self.name}"
+        return f"{self.poi_type.name} [{self.fl_POIs.hex}] -> {self.li_addinfo}"
 
     def __str__(self) -> str:
         return self.__repr__()
-
-    # @property
-    # def fl_POIs(self):
-    #     ''' QWORD   POIs  FAR_LIST '''
-    #     res = FAR_LIST(self.read(0, FAR_LIST.bytescnt), )
-    #     return res
-    # @property
-    # def poi_cat(self):
-    #     ''' WORD    en_POI_CATEGORY - enum тип, категория POI '''
-    #     res = self.read(FAR_LIST.bytescnt+1 , 1) # from FAR_LIST.bytescnt, zero, enum
-    #     return en_POI_CATEGORY( struct.unpack('>B', res)[0] )
-    # @property
-    # def pname(self):
-    #     ''' WORD    reference_addr_start  В 0X0a - УКАЗЫВАЕТ НА НАЧАЛО СТРОКОВЫХ ДАННЫХ ''' # noqa
-    #     return self.ushort(0x0a)
-    #     barr = self.read(10, 2)
-    #     res = struct.unpack('>H', barr)[0]
-    #     return res
 
 
 class POI_BRIF(BYTESTRUCT):

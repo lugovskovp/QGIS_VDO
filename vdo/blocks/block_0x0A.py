@@ -1,17 +1,26 @@
 """
-CH_country = 0x0b  # fully parsed chars idxs
-0x0B -> 0x0D 0x0F 0x11
-
+CH_country = 0x0b
+0x0B -> 0x0A 0x0D 0x0F 0x11
+0x0B ->        -> 0x0D ->        -> 0x0F ->        -> 0x11 ->       ch_idx blocks
+      -> 0x0A ->        -> 0x0C ->        -> 0x0E ->        -> 0x10 obj blocks
+0x0A    countries
+0x0C    cityes
+0x0E    roads/streets
+0x10    POIs
 lzw packeble
+
+0x0A - countries information
+    * POI - the most are cities, w|o addinfo
 """
 from __future__ import annotations
 
 
 import struct
+from typing import Generator
 
-from QGIS_VDO.vdo.block_base import block_base
-from QGIS_VDO.vdo.block_base_address import BRIF_ADDR, MORE_INFO_ADDR, ADDRESS
-from QGIS_VDO.vdo.datatypes import BLADDR, LIST     # BYTESTRUCT, , FAR_LIST, VDO_FILE
+# from QGIS_VDO.vdo.block_base import block_base
+from QGIS_VDO.vdo.block_base_address import BRIF_ADDR, MORE_INFO, ADDRESS
+from QGIS_VDO.vdo.datatypes import BLADDR, LIST, FAR_LIST     # BYTESTRUCT, VDO_FILE
 from QGIS_VDO.vdo.enums import en_TeleAtlasRegion   # en_CARINET_LANGUAGE, en_POI_CAT,
 
 
@@ -22,15 +31,30 @@ OFFSET_MORE_NEXT_CHIDX = 0      # offset 0: FAR_LIST на блок CH_city = 0x0
 # -------------------------------------------------------------------------
 
 class block_0x0A(ADDRESS):
-    """ CH_country type 0x0b  # fully parsed chars idxs """
+    """
+    Country info block
+    """
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
 
+    def _make_brif(self, buffer: bytearray) -> BRIF_0xA:
+        """Фабричный метод: создаёт BRIF_0xA из буфера."""
+        return BRIF_0xA(buffer)
+
     def read_brif(self, ptr: int) -> BRIF_0xA:
         """ return one BRIF w is_alias bitemask from near offset ptr"""
-        brif = BRIF_0xA(self.read(ptr, BRIF_0xA.size))
+        brif = self._make_brif(self.read(ptr, BRIF_0xA.size))
+        brif.name = self.read_str(brif._pstr_name)
         return brif
+
+    def iter_brifs(self, li: LIST) -> Generator[BRIF_0xA, None, None]:
+        """
+        Extend BRIF_0xA.name: adding lang
+        """
+        for brif in super().iter_brifs(li):
+            brif.name = f"{brif.name} [{brif.native_lang}]"
+            yield brif
 
     def get_moreinfo(self, ptr: int) -> MORE_INFO_0xA:
         """ """
@@ -39,10 +63,14 @@ class block_0x0A(ADDRESS):
         moreinfo = MORE_INFO_0xA(buf, self)
         return moreinfo
 
+    def _make_info(self, ptr: int) -> MORE_INFO_0xA:
+        """Фабричный метод: создаёт MORE_INFO_0xA из буфера."""
+        return self.get_moreinfo(ptr)
+
 
 # -------------------------------------------------------------------------
 
-class MORE_INFO_0xA(MORE_INFO_ADDR):
+class MORE_INFO_0xA(MORE_INFO):
     '''
     # noqa: E501, W291
     MORE_INFO_0xA  2+4+1+2+1+1 |+ 3 *DWORD (byte[56=38h]in34, 
@@ -87,11 +115,11 @@ class MORE_INFO_0xA(MORE_INFO_ADDR):
     
     size: int = 44
 
-    def __init__(self, buffer: bytearray, parent: block_base) -> None:
+    def __init__(self, buffer: bytearray, parent: block_0x0A) -> None:
         self.size = 56 if parent.dbrev == 34 else 44
         super().__init__(buffer, self.size)       # 8 - self.bytescnt
         # self.parent_p_poi_cat = OFFSET_MORE_P_POI_CAT     # parent value needed for init, 24
-        self.parent_p_ch_idx = OFFSET_MORE_NEXT_CHIDX     # parent value needed for init, 0
+        # self.parent_p_ch_idx = OFFSET_MORE_NEXT_CHIDX     # parent value needed for init, 0
         self.parent = parent
         #
         # offset 36: +WORD    was is_island   1 - Это же остров!
@@ -144,20 +172,32 @@ class MORE_INFO_0xA(MORE_INFO_ADDR):
         """
         return self.read_str(50)
 
+    def get_chidx(self) -> FAR_LIST | None:
+        """
+        0: +QWORD   idx_ch_cityes - FAR_PTR
+        """
+        return FAR_LIST(self._raw[:FAR_LIST.size], self.parent.vdo)
+
 
 # -------------------------------------------------------------------------
 
 
 class BRIF_0xA(BRIF_ADDR):
     """
+    [empirical]: p_location = 0, bitemask in [0, 1]
     """
+    __slots__ = ()
+    
     def __init__(self, buffer: bytearray) -> None:
         super().__init__(buffer)
+        pass
 
     @property
     def is_alias(self) -> bool:
         """ Is brif alias (oesterreich is alias for österreich) """
         return self.bitemask & 1
+        # 0 отмечает вариант орфографии без диакритики (ü → ue)
+        # 1 — написание с заменой диакритики, синонимическое, языковой дубль топонима (FR↔NL)
 
 
 # -------------------------------------------------------------------------
@@ -195,7 +235,7 @@ if __name__ == '__main__':
     # block_0x0A
     # ---------------------------------------------
     (int_bladr, ch, bitmask, int_list) = all_idxs[all_keys[2]]
-    country_block = vdo.get_block(vdo.get_bladdr(int_bladr))     # block_0x0A
+    country_block: block_0x0A = vdo.get_block(vdo.get_bladdr(int_bladr))     # block_0x0A
     # country_block = block_0x0A(.bladdr)
 
     # BRIF_0xA
@@ -214,6 +254,7 @@ if __name__ == '__main__':
         print(brif.name, more.en_region.name, more.li_poicat)
         pass
 
+    next_lev_chidx = country_block.get_chidx_nexlev(brif)
     #
     pass
 

@@ -39,6 +39,7 @@ class SelectDialog(QDialog):
         self.setWindowTitle("Выбор значения")       # TODO: translate engin
         self._values = list(values)
         self._selected_index = None
+        self.setMinimumWidth(200)
 
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Выберите одно из значений:"))      # TODO: translate engin
@@ -46,7 +47,8 @@ class SelectDialog(QDialog):
         self.list_widget = QListWidget()
         self.list_widget.addItems(self._values)
         self.list_widget.setCurrentRow(0)
-        self.list_widget.setMaximumSize(300, 200)
+        # self.list_widget.setMaximumSize(300, 200)
+        
         layout.addWidget(self.list_widget)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -119,7 +121,8 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         self.l_strLevel.setText(keyLevel)    # put obj name in ui
 
         # pre-entered values
-        (self.ini_bladdr, self.ini_list) = parent.addr_ui[keyLevel].get("start")
+        fl_chidx = parent.addr_ui[keyLevel].get("start")
+        (self.ini_bladdr, self.ini_list) = (fl_chidx.bladdr, fl_chidx.list)
         self.result = parent.addr_ui[keyLevel].get("result")
         # последовательность нажатых пользователем клавиш
         self.seq = parent.addr_ui[keyLevel].get("history")
@@ -191,40 +194,6 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
                 return result
             
         return result
-    
-        for ch in self.seq:     # ch or int_idx in brifs
-            if isinstance(ch, str):
-                #
-                pass
-
-            key, first_value = next(iter(result.items()))
-            if isinstance(first_value, tuple):
-                # 'a': (1025, b'a', 1, 3145729)
-                (int_bladr, _, is_out, int_list) = result[ch]
-                offset_bl = (int_bladr >> 8) * self.vdo.segsize
-                offset_near = ((int_list & 0xFFFF0000) >> 16)
-                cnt = int_list & 0xFFFF
-                if is_out:
-                    # farlist to address file (0x0a, 0x0c, 0x0e, 0x10) - get list names
-                    block_addr = self.vdo.get_block(offset_bl)
-                    li = LIST(struct_UINT.pack(int_list))
-                    result = {x.name : x for x in block_addr.get_brifs(li)}
-                else:
-                    # is_out=0 need next ch from index block
-                    result = self.vdo.get_ch_idxs(offset_bl + offset_near, cnt)
-            else:
-                # got refult = 00 france: [French]
-                result = {key : first_value}
-                # result = self.vdo.get_ch_idxs(offset_bl + offset_near, cnt)
-        return result
-
-    # def _chouse_addr_item(self, int_bladr, offset_bl, int_list):
-    #     """выбор из списка конкретной страны/города/улицы"""
-    #     block_addr = self.vdo.get_block(offset_bl)
-    #     li = LIST(struct_UINT.pack(int_list))
-    #     result = {x.name : x for x in block_addr.get_brifs(li)}
-        
-    #
 
     def ChPressed(self, call_from_code_ord_ch=None):
         if call_from_code_ord_ch is None:
@@ -253,7 +222,7 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
                 # farlist to address file (0x0a, 0x0c, 0x0e, 0x10) - get list names
                 block_addr = self.vdo.get_block(offset_bl)
                 li = LIST(struct_UINT.pack(int_list))
-                brifs = [x for x in block_addr.get_brifs(li)]        # generator -> list
+                brifs = [x for x in block_addr.iter_brifs(li)]        # generator -> list
                 # values = [": ".join([x.name, x.location]) for x in brifs]
                 values = [
                     ": ".join(part.upper() for part in [x.name, x.location] if part)
@@ -269,9 +238,9 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
                     # print("Выбрано:", values[idx])
                     self.seq.append(ch)       # добавляем ch
                     # chousen_lower: BRIF_ADDR = brifs[idx]      # выбранный элемент, а не всегда первый
-                    moreinfo = block_addr.get_moreinfo(brifs[idx].ptr_info)
-                    self.result = (moreinfo.ch_idx_cityes.bladdr,
-                                   moreinfo.ch_idx_cityes.list,
+                    fl_chidx_nexlev = block_addr.get_chidx_nexlev(brifs[idx])
+                    self.result = (fl_chidx_nexlev,
+                                   brifs[idx],
                                    values[idx])
                     self.refreshKeyboard()
                     return

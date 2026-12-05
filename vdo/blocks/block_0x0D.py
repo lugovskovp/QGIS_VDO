@@ -1,6 +1,6 @@
 """
-CH_city = 0x0d  # fully parsed chars idxs
-0x0B -> 0x0D 0x0F 0x11
+CH_idx_city = 0x0d  # fully parsed chars idxs
+0x0A -> 0x0D -> 0x0C
 """
 
 from QGIS_VDO.vdo.blocks import block_0x0B

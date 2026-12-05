@@ -5,13 +5,17 @@ Parent class for address info blocks types 0x0a, 0x0d, 0x0f, 0x11(?)
 """
 from __future__ import annotations  # Обязательно на самой первой строчке файла
 
-from typing import Iterator
+from typing import Generator    # Iterator, TypeVar
 
 from QGIS_VDO.vdo.block_base import block_base
 from QGIS_VDO.vdo.datatypes import BYTESTRUCT, BLADDR, LIST, FAR_LIST, OFFSET_TOC   # VDO_FILE,
 from QGIS_VDO.vdo.geotypes import POI_CATEGORY
 from QGIS_VDO.vdo.enums import en_CARINET_LANGUAGE      # , en_POI_CAT, en_TeleAtlasRegion
 from QGIS_VDO.vdo.consts import struct_ADDR_BRIF
+
+
+OFFSET_S1 = 0x0c
+OFFSET_S3 = 0x14
 
 
 class ADDRESS(block_base):
@@ -23,32 +27,51 @@ class ADDRESS(block_base):
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
         self.li_brif = self.read_list(OFFSET_TOC)
+        self.li_more = self.read_list(OFFSET_S1)
+        self.li_poicat = self.read_list(OFFSET_S3)
+
+    def _make_info(self, ptr: int) -> MORE_INFO:
+        """Фабричный метод: создаёт MORE_INFO из буфера. Переопределяется в потомках."""
+        buffer = self.read(ptr, MORE_INFO.size)
+        return MORE_INFO(buffer, self)
+
+    def get_chidx_nexlev(self, brif: BRIF_ADDR) -> FAR_LIST:
+        """
+        """
+        info = self._make_info(brif.ptr_info)
+        ch_idx = info.get_chidx()
+        return ch_idx
+        if self.parent_p_ch_idx < 0 or self.parent is None:
+            return None
+        return FAR_LIST(self._raw[self.parent_p_ch_idx:FAR_LIST.size], self.parent.vdo)
+
+    def _make_brif(self, buffer: bytearray) -> BRIF_ADDR:
+        """Фабричный метод: создаёт BRIF из буфера. Переопределяется в потомках."""
+        return BRIF_ADDR(buffer)
 
     def read_brif(self, ptr: int) -> BRIF_ADDR:
         """ return one BRIF from near offset ptr"""
-        brif = BRIF_ADDR(self.read(ptr, BRIF_ADDR.size))
+        brif = self._make_brif(self.read(ptr, BRIF_ADDR.size))
         brif.name = self.read_str(brif._pstr_name)
         if brif._pstr_location:
-            brif.location = self.read_str(self._pstr_location)
+            brif.location = self.read_str(brif._pstr_location)
+        # bitemask & 16 — составное название, инвертировать: первое слово → в конец
+        if brif.bitemask & 16:
+            parts = brif.name.split()
+            brif.name = " ".join(parts[1:] + [parts[0]])
         return brif
 
-    def iter_brifs(self, li: LIST) -> Iterator[BRIF_ADDR]:
-        """ Итератор BRIF_0xA из li: ptr-cnt
+    def iter_brifs(self, li: LIST) -> Generator[BRIF_ADDR, None, None]:
+        """ Итератор BRIF из li: ptr-cnt
         Args:
-            li: LIST - ptr-cnt массива BRIF_0xA
+            li: LIST - ptr-cnt массива BRIF
         Yelds:
-            array: of BRIF_0xA
-        Example:
-            получение CH_IDX:\n
-                for ci in country_block.get_brifs(country_block.li_toc ):
-                    print(ci.ptr_name, ci.native_lang)\n
-
+            array: of BRIF
         """
         offset = li.ptr
         for _ in range(li.cnt):
-            brif = self.read_brif(offset)
+            yield self.read_brif(offset)
             offset += BRIF_ADDR.size
-            yield brif
 
     def read_poi_categories(self, li_poicat: LIST) -> list[POI_CATEGORY] | None:
         """
@@ -64,19 +87,21 @@ class ADDRESS(block_base):
         return result
 
 
-class MORE_INFO_ADDR(BYTESTRUCT):
+class MORE_INFO(BYTESTRUCT):
     """
     """
     # __slots__ = ("")
-    
-    def __init__(self, buffer, size=None):
+    size = 0
+
+    def __init__(self, buffer, parent, size=None):
         super().__init__(buffer, size)
         # self.parent_p_poi_cat = -1   # установить при реализации в потомке
-        self.parent_p_ch_idx = -1   # установить при реализации в потомке
-        self.parent = None
+        # self.parent_p_ch_idx = -1   # установить при реализации в потомке
+        self.parent = parent
 
-    def get_next_chidx(self) -> FAR_LIST | None:
+    def get_chidx(self) -> FAR_LIST | None:
         """"""
+        return None
         if self.parent_p_ch_idx < 0 or self.parent is None:
             return None
         return FAR_LIST(self._raw[self.parent_p_ch_idx:FAR_LIST.size], self.parent.vdo)

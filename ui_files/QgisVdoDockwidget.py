@@ -204,7 +204,8 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
                 "line": self.le_Country,            # line edit
                 "info": self.pb_Country_info,       # push button show info
                 "center": self.pb_Country_center,   # push button center
-                "start": (fl_idx_country.bladdr, fl_idx_country.list),   # start BLADDR, LIST
+                # "start": (fl_idx_country.bladdr, fl_idx_country.list),   # start BLADDR, LIST
+                "start": fl_idx_country,   # start BLADDR, LIST
                 "result": None,                     # address block BLADDR, LIST to next level
                 "history": [],                      # ch key sequence
             },
@@ -384,15 +385,15 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
             if dlg is not None:
                 if dlg.exec() == QDialog.Accepted:
                     # логика «Принято»
-                    (nxt_start_bladr, nxt_start_list, text) = self.dialog_result["result"]
+                    (nxt_start_fl, brif, text) = self.dialog_result["result"]
                     self.addr_ui[keylevel]["result"] = self.dialog_result["result"]
                     self.dialog_result["result"] = None
                     self.addr_ui[keylevel]["history"] = self.dialog_result["history"]
                     self.dialog_result["history"] = []
-                    self.addr_ui[keylevel]["line"].setText(text)
+                    self.addr_ui[keylevel]["line"].setText(brif.name.upper())
                     # остальные результаты - в следующем
                     next_level = self.addr_ui[keylevel]["next_level"]
-                    self.addr_ui[next_level]["start"] = (nxt_start_bladr, nxt_start_list)
+                    self.addr_ui[next_level]["start"] = nxt_start_fl
 
                     # lst = self.addr_ui.keys()
                     # idx_next_level = self.addr_ui[keylevel]["next_level"] + 1

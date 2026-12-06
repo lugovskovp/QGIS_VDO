@@ -204,8 +204,7 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
                 "line": self.le_Country,            # line edit
                 "info": self.pb_Country_info,       # push button show info
                 "center": self.pb_Country_center,   # push button center
-                # "start": (fl_idx_country.bladdr, fl_idx_country.list),   # start BLADDR, LIST
-                "start": fl_idx_country,   # start BLADDR, LIST
+                "entry_chidx": fl_idx_country,   # start BLADDR, LIST
                 "result": None,                     # address block BLADDR, LIST to next level
                 "history": [],                      # ch key sequence
             },
@@ -214,7 +213,7 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
                 "line": self.le_City,
                 "info": self.pb_City_info,
                 "center": self.pb_City_center,
-                "start": None,
+                "entry_chidx": None,
                 "result": None,
                 "history": [],
             },
@@ -223,7 +222,7 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
                 "line": self.le_Road,
                 "info": self.pb_Road_info,
                 "center": self.pb_Road_center,
-                "start": None,
+                "entry_chidx": None,
                 "result": None,
                 "history": [],
             },
@@ -232,7 +231,7 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
                 "line": self.le_Houseno,
                 "info": self.pb_Houseno_info,
                 "center": self.pb_Houseno_center,
-                "start": None,
+                "entry_chidx": None,
                 "result": None,
                 "history": [],
             },
@@ -385,7 +384,7 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
             if dlg is not None:
                 if dlg.exec() == QDialog.Accepted:
                     # логика «Принято»
-                    (nxt_start_fl, brif, text) = self.dialog_result["result"]
+                    (nxt_start_fl, brif) = self.dialog_result["result"]
                     self.addr_ui[keylevel]["result"] = self.dialog_result["result"]
                     self.dialog_result["result"] = None
                     self.addr_ui[keylevel]["history"] = self.dialog_result["history"]
@@ -393,7 +392,7 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
                     self.addr_ui[keylevel]["line"].setText(brif.name.upper())
                     # остальные результаты - в следующем
                     next_level = self.addr_ui[keylevel]["next_level"]
-                    self.addr_ui[next_level]["start"] = nxt_start_fl
+                    self.addr_ui[next_level]["entry_chidx"] = nxt_start_fl
 
                     # lst = self.addr_ui.keys()
                     # idx_next_level = self.addr_ui[keylevel]["next_level"] + 1
@@ -401,8 +400,8 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
 
                 else:
                     # Rejected или Cancel
-                    print("Диалог закрыт без подтверждения")
-
+                    # print("Диалог закрыт без подтверждения")
+                    pass
                 pass
 
     def _initTabTopo(self) -> None:

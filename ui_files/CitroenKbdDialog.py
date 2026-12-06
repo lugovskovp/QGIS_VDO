@@ -9,7 +9,7 @@ from qgis.PyQt.QtWidgets import (QDialog, QWidget, QPushButton, QVBoxLayout, QLi
 # from QGIS_VDO.vdo.blocks.block_0x0A import BRIF_ADDR
 
 
-from QGIS_VDO.vdo.datatypes import LIST
+from QGIS_VDO.vdo.datatypes import LIST, FAR_LIST
 from QGIS_VDO.vdo.consts import struct_UINT
 
 
@@ -86,7 +86,7 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         if keyLevel not in parent.addr_ui:
             # должен быть уровень
             return None
-        start = parent.addr_ui[keyLevel].get("start")
+        start = parent.addr_ui[keyLevel].get("entry_chidx")
         if start is None:
             # должен быть tuple (bladddr, list)
             return None
@@ -95,19 +95,6 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
             # обнулить, если не список
             return None
         return cls(parent, keyLevel)
-
-        # self.accepted.connect(self.on_finished)
-        # self.rejected.connect(self.on_finished)
-        # if fpc.block.type == 0x0b:
-        #     s = "Country"
-        # elif fpc.block.type == 0x0d:
-        #     s ="City"
-        # elif fpc.block.type == 0x0f:
-        #     s = "Road"
-        # elif fpc.block.type == 0x11:
-        #     s = "POI|house"
-        # else:
-        #     s = "something"
 
     def __init__(self, parent: QWidget, keyLevel: str):
         super(CitroenKbdDialog, self).__init__(parent)
@@ -121,11 +108,10 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         self.l_strLevel.setText(keyLevel)    # put obj name in ui
 
         # pre-entered values
-        fl_chidx = parent.addr_ui[keyLevel].get("start")
-        (self.ini_bladdr, self.ini_list) = (fl_chidx.bladdr, fl_chidx.list)
-        self.result = parent.addr_ui[keyLevel].get("result")
+        self.entry_chidx = parent.addr_ui[keyLevel].get("entry_chidx")    # fl_chidx
         # последовательность нажатых пользователем клавиш
         self.seq = parent.addr_ui[keyLevel].get("history")
+        self.result = parent.addr_ui[keyLevel].get("result")
 
         # push buttons methods
         self.pbDelete.pressed.connect(self.OnDelete)
@@ -140,6 +126,7 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         self.refreshKeyboard()
 
     def OnList(self) -> None:
+        """пока вообще никак не реализовано, зато как в авто выглядит"""
         return
 
     def OnOk(self) -> None:
@@ -151,9 +138,11 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
 
     def refreshKeyboard(self):
         """Перерисовать доступность кнопок"""
+        # got_text = ""
         if self.result is not None:
             # Если уже есть результат
-            (_, _, got_text) = self.result
+            (fl_chidx_nexlev, brif) = self.result
+            got_text = brif.name
             allowed_key_codes = []
             # разрешить ОК на клавиатуре
             is_enable_ok = True
@@ -175,23 +164,27 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
     def get_curr_ch_dict(self):
         """Возвращает текущий setidxs """
         # генерируем, начиная с первоначального
-        result = self.vdo.get_ch_idxs(self.ini_bladdr.offset + self.ini_list.ptr,
-                                      self.ini_list.cnt)
-
+        # result = self.vdo.get_ch_idxs(self.ini_bladdr.offset + self.ini_list.ptr,
+        #                               self.ini_list.cnt)
+        result = self.vdo.get_ch_idxs(self.entry_chidx)
+        # и проходим по последовательности нажатых клавиш
         for ch in self.seq:     # ch or int_idx in brifs
             # 'a': (1025, b'a', 1, 3145729)
             (int_bladr, _, is_out, int_list) = result[ch]
-            offset_bl = (int_bladr >> 8) * self.vdo.segsize
-            offset_near = ((int_list & 0xFFFF0000) >> 16)
-            cnt = int_list & 0xFFFF
+            # offset_bl = (int_bladr >> 8) * self.vdo.segsize
+            # offset_near = ((int_list & 0xFFFF0000) >> 16)
+            # cnt = int_list & 0xFFFF
             if not is_out:
-                # is_out=0 need next ch from index block
-                result = self.vdo.get_ch_idxs(offset_bl + offset_near, cnt)
+                # is_out=0 need next ch from entry_chidx index block
+                # result = self.vdo.get_ch_idxs(offset_bl + offset_near, cnt)
+                buffer = struct_UINT.pack(int_bladr) + struct_UINT.pack(int_list)
+                entry_chidx = FAR_LIST(buffer, self.vdo)
+                result = self.vdo.get_ch_idxs(entry_chidx)
             else:
                 # farlist to address file (0x0a, 0x0c, 0x0e, 0x10) - get list names
                 # self._chouse_addr_item(int_bladr, offset_bl, int_list)
                 result = {}
-                return result
+                # return result
             
         return result
 
@@ -240,8 +233,9 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
                     # chousen_lower: BRIF_ADDR = brifs[idx]      # выбранный элемент, а не всегда первый
                     fl_chidx_nexlev = block_addr.get_chidx_nexlev(brifs[idx])
                     self.result = (fl_chidx_nexlev,
-                                   brifs[idx],
-                                   values[idx])
+                                   brifs[idx]
+                                   #    values[idx]
+                                   )
                     self.refreshKeyboard()
                     return
                 else:

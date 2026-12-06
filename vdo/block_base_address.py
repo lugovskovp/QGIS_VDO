@@ -41,9 +41,6 @@ class ADDRESS(block_base):
         info = self._make_info(brif.ptr_info)
         ch_idx = info.get_chidx()
         return ch_idx
-        if self.parent_p_ch_idx < 0 or self.parent is None:
-            return None
-        return FAR_LIST(self._raw[self.parent_p_ch_idx:FAR_LIST.size], self.parent.vdo)
 
     def _make_brif(self, buffer: bytearray) -> BRIF_ADDR:
         """Фабричный метод: создаёт BRIF из буфера. Переопределяется в потомках."""

@@ -1,6 +1,14 @@
 """
 CH_idx_city = 0x0d  # fully parsed chars idxs
-0x0A -> 0x0D -> 0x0C
+lzw packeble
+
+0x0B ->        -> 0x0D ->        -> 0x0F ->        -> 0x11 ->       ch_idx blocks
+      -> 0x0A ->        -> 0x0C ->        -> 0x0E ->        -> 0x10 obj blocks
+      
+0x0A    countries
+0x0C    cityes
+0x0E    roads/streets
+0x10    POIs
 """
 
 from QGIS_VDO.vdo.blocks import block_0x0B

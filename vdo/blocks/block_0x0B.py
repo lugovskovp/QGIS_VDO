@@ -4,6 +4,15 @@ CH_country = 0x0b  # fully parsed chars idxs
 
 Страны и их индексы символов.
 Содержит список CH_IDX, каждый из которых указывает на блок с данными страны.
+CH_country = 0x0b
+0x0B ->        -> 0x0D ->        -> 0x0F ->        -> 0x11 ->       ch_idx blocks
+      -> 0x0A ->        -> 0x0C ->        -> 0x0E ->        -> 0x10 obj blocks
+0x0A    countries
+0x0C    cityes
+0x0E    roads/streets
+0x10    POIs
+
+lzw packeble
 """
 from __future__ import annotations  # Обязательно на самой первой строчке файла
 
@@ -14,6 +23,7 @@ if TYPE_CHECKING:
 
 from QGIS_VDO.vdo.block_base import block_base
 from QGIS_VDO.vdo.datatypes import BLADDR, OFFSET_TOC       # CH_IDX,
+from QGIS_VDO.vdo.consts import struct_UINT, struct_CH_IDX
 
 
 class block_0x0B(block_base):
@@ -39,46 +49,27 @@ class block_0x0B(block_base):
             self._li_toc_cache = self.read_list(OFFSET_TOC)
         return self._li_toc_cache
 
-    # def get_chidxs(self) -> dict[str, CH_IDX_TYPE]:
-    #     """
-    #     Словарь {'CH_IDX.ch' : CH_IDX} для всех стран.
-
-    #     Returns:
-    #         dict: словарь символов -> CH_IDX
-    #     """
-    #     res: dict[str, CH_IDX_TYPE] = {}
-    #     for chi in self.get_chidxs_iter():
-    #         res[chi.ch] = chi
-    #     return res
-
-    # def find_chidx(self, find_char: str) -> Optional[CH_IDX_TYPE]:
-    #     """
-    #     Поиск CH_IDX по символу страны.
-
-    #     Args:
-    #         find_char: символ для поиска
-
-    #     Returns:
-    #         CH_IDX или None
-    #     """
-    #     for chi in self.get_chidxs_iter():
-    #         if chi.ch == find_char:
-    #             return chi
-    #     return None
-
-    # def get_chidxs_iter(self) -> Iterator[CH_IDX_TYPE]:
-    #     """
-    #     Итератор по CH_IDX из li_toc.
-
-    #     Yields:
-    #         CH_IDX: объекты индексных записей стран
-    #     """
-    #     li = self.li_toc
-    #     offset = li.ptr
-    #     for _ in range(li.cnt):
-    #         chidx = self.read_ch_idx(offset)
-    #         offset += CH_IDX.size
-    #         yield chidx
+    def get_ch_idxs(self, li: LIST) -> dict:
+        """
+        Словарь ch_idx из (0x0b, 0x0d, 0x0f, 0x11) файлов
+        Args:
+            li.ptr :int - относительный адрес
+            li.cnt :int - количество элементов
+        Returns:
+            res :dict {'ch' : (int_bladr, ch, is_out, int_list)}
+        """
+        results = {}
+        chidx_size = struct_CH_IDX.size
+        offset = li.ptr
+        for _ in range(li.cnt):
+            (int_bladr, ch, is_out, int_list, align) = \
+                struct_CH_IDX.unpack_from(self.read(offset, chidx_size))
+            # Структура: BLADDR(4) + char(1) + is_out(1) + LIST(4) + align(2) = 12 байт
+            offset += struct_CH_IDX.size
+            if is_out not in [0, 1]:    # pragma: no cover
+                raise ValueError(f"is_out must be 0 or 1, not {is_out}")
+            results[ch.decode('latin-1')] = (int_bladr, ch, is_out, int_list)
+        return results
 
 
 # -------------------------------------------------------------------------

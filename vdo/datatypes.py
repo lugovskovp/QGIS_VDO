@@ -416,22 +416,31 @@ class VDO_FILE:
         except OSError as e:
             raise RuntimeError(f"Ошибка при инициализации файла одиночного блока: {e}")
 
-    def get_ch_idxs(self, offset: int, cnt: int) -> dict:
+    def get_ch_idxs(self, fl: FAR_LIST) -> dict:
         """
         Словарь ch_idx из (0x0b, 0x0d, 0x0f, 0x11) файлов
         Args:
-            offset :int - абсолютный адрес
-            cnt :int - количество элементов
+            fl: FAR_LIST - bladdr+LIST chidx file
         Returns:
             res :dict {'ch' : (int_bladr, ch, is_out, int_list)}
         """
+        # решаю проблему - сущесвование lzw-packed chidx блоков
+        NEAR_OFFSET_PACKED_FLAG = 6
+        is_packed = self.read(fl.bladdr.offset + NEAR_OFFSET_PACKED_FLAG, 1) != b'\x00'
+        if is_packed:
+            #
+            block_chidx = self.get_block(fl.bladdr)
+            results = block_chidx.get_ch_idxs(fl.list)
+            return results
+        # а если незапакован - то прямое чтение без создания блока
         results = {}
-        for _ in range(cnt):
+        offset = fl.list.ptr + fl.bladdr.offset
+        for _ in range(fl.list.cnt):
             (int_bladr, ch, is_out, int_list, align) = \
                 struct_CH_IDX.unpack_from(self.read(offset, struct_CH_IDX.size))
             # Структура: BLADDR(4) + char(1) + is_out(1) + LIST(4) + align(2) = 12 байт
             offset += struct_CH_IDX.size
-            if is_out not in [0, 1]:
+            if is_out not in [0, 1]:    # pragma: no cover
                 raise ValueError(f"is_out must be 0 or 1, not {is_out}")
             results[ch.decode('latin-1')] = (int_bladr, ch, is_out, int_list)
         return results

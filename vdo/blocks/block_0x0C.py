@@ -60,10 +60,11 @@ class BRIF_0xC(BRIF_ADDR):
     def __init__(self, buffer: bytearray) -> None:
         super().__init__(buffer)
         # find another variants
-        if self.bitemask not in [0, 1, 2, 16, 18]:
-            raise ValueError(f"bitemask 0x{self.bitemask:02X} not in [0, 1, 2, 16, 18]")
-        # 0 отмечает вариант орфографии без диакритики (ü → ue)
-        # 1 — написание с заменой диакритики, синонимическое, языковой дубль топонима (FR↔NL)
+        if self.bitemask not in [0, 1, 2, 0x10, 0x11, 0x12]:
+            raise ValueError(f"bitemask 0x{self.bitemask:02X} not in [0, 1, 2, 16, 17, 18]")
+        
+        # 0 отмечает вариант орфографии без диакритики (ü → ue) pure-ascii
+        # 1 — написание с заменой диакритики, синонимическое, языковой дубль топонима (FR↔NL), non-pure-ascii
         # 2 — вариант названия в другом официальном языке страны:
         # -     itter : waals brabant : 2 — Itter, нидерландская форма
         # -     ittre : brabant wallon : 0 - франкоязычная строка

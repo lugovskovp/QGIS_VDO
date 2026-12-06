@@ -64,7 +64,7 @@ def test_vdo_get_ch_idxs(vdo_fixture):
     root: block_0x12 = vdo.get_block(0)
     fl_start = root.get_farlist_ch_country()
 
-    curr_idx = vdo.get_ch_idxs(fl_start.bladdr.offset + fl_start.list.ptr, fl_start.list.cnt)
+    curr_idx = vdo.get_ch_idxs(fl_start)
     
     assert len(curr_idx) == metric['len']
     assert curr_idx['p'] == metric['p']

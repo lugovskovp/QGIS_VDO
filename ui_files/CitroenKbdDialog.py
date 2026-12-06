@@ -105,6 +105,7 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         self.KBD = {k: (ch, QPushButton(self)) for (k, ch) in KBD_CH.items()}
         self._drawChButtons()    # draw kbd layout
         self.setupUi(self)
+        self.setFocusPolicy(QtCore.Qt.StrongFocus)  # принимаем нажатия клавиатуры
         self.l_strLevel.setText(keyLevel)    # put obj name in ui
 
         # pre-entered values
@@ -117,10 +118,14 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         self.pbDelete.pressed.connect(self.OnDelete)
         self.pbList.pressed.connect(self.OnList)
         self.pbOK.pressed.connect(self.OnOk)
+        self.pbDelete.setDefault(False)  # сбросить default из .ui
+        self.pbOK.setDefault(True)       # Enter → ОК
         self.refreshKeyboard()
 
     def OnDelete(self) -> None:
         """стереть 1 символ из последовательности"""
+        if not self.pbDelete.isEnabled():
+            return
         self.seq = self.seq[:-1]
         self.result = None
         self.refreshKeyboard()
@@ -130,6 +135,8 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         return
 
     def OnOk(self) -> None:
+        if not self.pbOK.isEnabled():
+            return
         # self.parent.dialog_result["start"] = (self.ini_bladdr, self.ini_list)
         self.parent.dialog_result["history"] = self.seq
         self.parent.dialog_result["result"] = self.result
@@ -200,8 +207,8 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         curr_dict = self.get_curr_ch_dict()
         # _, first_value = next(iter(curr_dict.items()))
         ch = chr(k)
-        if ch not in curr_dict:     # pragma: no cover
-            # imposible, but...
+        if ch not in curr_dict:
+            # if keyboard pressed - may be ch not from dict
             return
         value = curr_dict[ch]
         if isinstance(value, tuple):
@@ -232,10 +239,7 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
                     self.seq.append(ch)       # добавляем ch
                     # chousen_lower: BRIF_ADDR = brifs[idx]      # выбранный элемент, а не всегда первый
                     fl_chidx_nexlev = block_addr.get_chidx_nexlev(brifs[idx])
-                    self.result = (fl_chidx_nexlev,
-                                   brifs[idx]
-                                   #    values[idx]
-                                   )
+                    self.result = (fl_chidx_nexlev, brifs[idx])
                     self.refreshKeyboard()
                     return
                 else:
@@ -282,6 +286,7 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
                 qpb.setText(ch)
                 qpb.setGeometry(QtCore.QRect(x, y, BT_WIDTH, BT_HEIGHT))
             qpb.setEnabled(False)
+            qpb.setAutoDefault(False)
             qpb.setProperty('ret_ch', ret)
             qpb.pressed.connect(self.ChPressed)
             #qpb.pressed.connect(clck)
@@ -317,4 +322,32 @@ class CitroenKbdDialog(QDialog, FORM_CLASS):
         except KeyError:
             raise KeyError("kbd_key exception KeyError ch=", key)
         return qb
+
+    def keyPressEvent(self, event):
+        """Обработка нажатий клавиатуры (независимо от регистра)."""
+        key = event.key()
+        # A-Z: 65-90, a-z: 97-122
+        if 65 <= key <= 90 or 97 <= key <= 122:
+            # Приводим к нижнему регистру и ищем в KBD
+            lower_key = key + 32 if 65 <= key <= 90 else key
+            if lower_key in self.KBD:
+                self.ChPressed(lower_key)
+                return
+        # Пробел
+        if key == QtCore.Qt.Key_Space:
+            self.ChPressed(ord(' '))
+            return
+        # Backspace / Delete — удаление
+        if key in (QtCore.Qt.Key_Backspace, QtCore.Qt.Key_Delete):
+            self.OnDelete()
+            return
+        # Enter / Return — ОК
+        if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            self.OnOk()
+            return
+        # Escape — отмена
+        if key == QtCore.Qt.Key_Escape:
+            self.reject()
+            return
+        # super().keyPressEvent(event)
     

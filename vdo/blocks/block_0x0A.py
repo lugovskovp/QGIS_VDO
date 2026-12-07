@@ -38,17 +38,17 @@ class block_0x0A(ADDRESS):
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
 
-    def _make_brif(self, buffer: bytearray) -> BRIF_0xA:
+    def _make_brif(self, buffer: bytearray) -> BRIF_0x0A:
         """Фабричный метод: создаёт BRIF_0xA из буфера."""
-        return BRIF_0xA(buffer)
+        return BRIF_0x0A(buffer)
 
-    def read_brif(self, ptr: int) -> BRIF_0xA:
+    def read_brif(self, ptr: int) -> BRIF_0x0A:
         """ return one BRIF w is_alias bitemask from near offset ptr"""
-        brif = self._make_brif(self.read(ptr, BRIF_0xA.size))
+        brif = self._make_brif(self.read(ptr, BRIF_0x0A.size))
         brif.name = self.read_str(brif._pstr_name)
         return brif
 
-    def iter_brifs(self, li: LIST) -> Generator[BRIF_0xA, None, None]:
+    def iter_brifs(self, li: LIST) -> Generator[BRIF_0x0A, None, None]:
         """
         Extend BRIF_0xA.name: adding lang
         """
@@ -182,7 +182,7 @@ class MORE_INFO_0xA(MORE_INFO):
 # -------------------------------------------------------------------------
 
 
-class BRIF_0xA(BRIF_ADDR):
+class BRIF_0x0A(BRIF_ADDR):
     """
     [empirical]: p_location = 0, bitemask in [0, 1]
     """
@@ -191,13 +191,6 @@ class BRIF_0xA(BRIF_ADDR):
     def __init__(self, buffer: bytearray) -> None:
         super().__init__(buffer)
         pass
-
-    @property
-    def is_alias(self) -> bool:
-        """ Is brif alias (oesterreich is alias for österreich) """
-        return self.bitemask & 1
-        # 0 отмечает вариант орфографии без диакритики (ü → ue)
-        # 1 — написание с заменой диакритики, синонимическое, языковой дубль топонима (FR↔NL)
 
 
 # -------------------------------------------------------------------------
@@ -239,7 +232,7 @@ if __name__ == '__main__':
     # country_block = block_0x0A(.bladdr)
 
     # BRIF_0xA
-    brif: BRIF_0xA
+    brif: BRIF_0x0A
     all_brifs = []
     categories = []
     for brif in country_block.iter_brifs(country_block.li_brif):

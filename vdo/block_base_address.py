@@ -26,9 +26,9 @@ class ADDRESS(block_base):
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
-        self.li_brif = self.read_list(OFFSET_TOC)
-        self.li_more = self.read_list(OFFSET_S1)
-        self.li_poicat = self.read_list(OFFSET_S3)
+        self.lis0_brif = self.read_list(OFFSET_TOC)
+        self.lis1_more = self.read_list(OFFSET_S1)
+        self.lis3_poicat = self.read_list(OFFSET_S3)
 
     def _make_info(self, ptr: int) -> MORE_INFO:
         """Фабричный метод: создаёт MORE_INFO из буфера. Переопределяется в потомках."""
@@ -136,6 +136,36 @@ class BRIF_ADDR(BYTESTRUCT):
             struct_ADDR_BRIF.unpack_from(self._raw)
         self.name = ""          # need fill in child
         self.location = ""      # need fill in child
+        # find another unknown variants bitemask
+        if self.bitemask not in [0, 1, 2, 0x10, 0x11, 0x12]:
+            raise ValueError(f"bitemask 0x{self.bitemask:02X} not in [0, 1, 2, 16, 17, 18]")
+    
+        """
+        0 отмечает вариант орфографии без диакритики (ü → ue) pure-ascii
+        1 — написание с заменой диакритики, синонимическое, языковой дубль топонима (FR↔NL), non-pure-ascii
+        2 — вариант названия в другом официальном языке страны:
+        -     itter : waals brabant : 2 — Itter, нидерландская форма
+        -     ittre : brabant wallon : 0 - франкоязычная строка
+        16 — составное название, требующее инверсии, имя содержит служебный элемент
+        -     (артикль, предлог, saint/sint), поэтому в указателе оно записано в инвертированном виде
+        -     : разрез ставится после первого «служебного» токена — артикля, Saint/Sint,
+        -      частицы sous/sur/in/à/aan/op, прилагательных haut/bas, притяжательных mon/ma
+        """
+
+    @property
+    def is_non_askii_alias(self) -> bool:
+        """ Is brif alias (oesterreich is alias for österreich) """
+        return self.bitemask & 1
+
+    @property
+    def is_another_lang_synonim(self) -> bool:
+        """ 2 — вариант названия в другом официальном языке страны: """
+        return self.bitemask & 2
+
+    @property
+    def is_shifted_name(self) -> bool:
+        """ 16 — составное название, требующее инверсии, имя содержит служебный элемент """
+        return self.bitemask & 16
 
     def __repr__(self):
         repr = f"{self.name}:{self.location} [{self.native_lang}] {self.bitemask:02X}:{self.bitemask:08b}"

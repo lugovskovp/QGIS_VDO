@@ -36,9 +36,9 @@ class block_0x0C(ADDRESS):
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
 
-    def _make_brif(self, buffer: bytearray) -> BRIF_0xC:
+    def _make_brif(self, buffer: bytearray) -> BRIF_0x0C:
         """Фабричный метод: создаёт BRIF_0xC из буфера."""
-        return BRIF_0xC(buffer)
+        return BRIF_0x0C(buffer)
 
     def get_moreinfo(self, ptr: int) -> MORE_INFO_0x0C:
         """ """
@@ -53,40 +53,12 @@ class block_0x0C(ADDRESS):
         return self.get_moreinfo(ptr)
 
 
-class BRIF_0xC(BRIF_ADDR):
+class BRIF_0x0C(BRIF_ADDR):
     """
     [empirical bnl 0xFE08]: p_location = pstr_region, bitemask in [0, 1, 2, 10]
     """
     def __init__(self, buffer: bytearray) -> None:
         super().__init__(buffer)
-        # find another variants
-        if self.bitemask not in [0, 1, 2, 0x10, 0x11, 0x12]:
-            raise ValueError(f"bitemask 0x{self.bitemask:02X} not in [0, 1, 2, 16, 17, 18]")
-        
-        # 0 отмечает вариант орфографии без диакритики (ü → ue) pure-ascii
-        # 1 — написание с заменой диакритики, синонимическое, языковой дубль топонима (FR↔NL), non-pure-ascii
-        # 2 — вариант названия в другом официальном языке страны:
-        # -     itter : waals brabant : 2 — Itter, нидерландская форма
-        # -     ittre : brabant wallon : 0 - франкоязычная строка
-        # 16 — составное название, требующее инверсии, имя содержит служебный элемент
-        # -     (артикль, предлог, saint/sint), поэтому в указателе оно записано в инвертированном виде
-        # -     : разрез ставится после первого «служебного» токена — артикля, Saint/Sint,
-        # -      частицы sous/sur/in/à/aan/op, прилагательных haut/bas, притяжательных mon/ma
-
-    @property
-    def is_diacritic_synonim(self) -> bool:
-        """ Is brif alias (oesterreich is alias for österreich) """
-        return self.bitemask & 1
-
-    @property
-    def is_another_lang_synonim(self) -> bool:
-        """ 2 — вариант названия в другом официальном языке страны: """
-        return self.bitemask & 2
-
-    @property
-    def is_shifted_name(self) -> bool:
-        """ 16 — составное название, требующее инверсии, имя содержит служебный элемент """
-        return self.bitemask & 16
 
 
 class MORE_INFO_0x0C(MORE_INFO):
@@ -158,7 +130,7 @@ if __name__ == '__main__':
     for _ in range(c_block.li_brif.cnt):
         brif = c_block.read_brif(offset)
         all_brifs.append(brif)
-        offset += BRIF_0xC.size
+        offset += BRIF_0x0C.size
 
     all_brifs = [x for x in c_block.iter_brifs(c_block.li_brif)]
     print(all_brifs[0].bitemask)

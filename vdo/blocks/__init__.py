@@ -11,9 +11,10 @@ from QGIS_VDO.vdo.blocks.block_0x09 import block_0x09    # noqa  SCALE_ALMANAC =
 from QGIS_VDO.vdo.blocks.block_0x0B import block_0x0B   # noqa # ch_idx country  
 from QGIS_VDO.vdo.blocks.block_0x0A import block_0x0A   # noqa # country   
 from QGIS_VDO.vdo.blocks.block_0x0D import block_0x0D   # noqa # ch_idx city   
-# from QGIS_VDO.vdo.blocks.block_0x0C import block_0x0C  # noqa # city    
-# from QGIS_VDO.vdo.blocks.block_0x0C import block_0x0F  # noqa # ch_idx streets   
-# from QGIS_VDO.vdo.blocks.block_0x0C import block_0x0E  # noqa # street
+from QGIS_VDO.vdo.blocks.block_0x0C import block_0x0C   # noqa # city    
+from QGIS_VDO.vdo.blocks.block_0x0F import block_0x0F   # noqa # ch_idx streets   
+from QGIS_VDO.vdo.blocks.block_0x0E import block_0x0E   # noqa # street
+from QGIS_VDO.vdo.blocks.block_0x11 import block_0x11   # noqa # ch_idx houseno
 
 # base_geotypes
 from QGIS_VDO.vdo.blocks.block_0x14 import block_0x14    # noqa #

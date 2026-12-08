@@ -73,11 +73,9 @@ class block_basegeo(block_base):
 
         # инициализировать - и распаковать, если zlib
         super().__init__(addr)
-        # # DEBUG: записать нераспакованное
-        self.write_raw()
-        
-        # территория покрытия карты
-        self.map = MAP_AREA(self.read(OFFSET_MAP_AREA, MAP_AREA.size))
+        # self.write_raw()      # # DEBUG: записать нераспакованное
+
+        self.map = MAP_AREA(self.read(OFFSET_MAP_AREA, MAP_AREA.size))  # территория покрытия карты
         # на сколько сдвинуть единицу координат в карте влево, чтобы получить порядок значений COORD
         self.shift_scale = self.ushort(OFFSET_SCALE)
         # таблица содержания
@@ -89,31 +87,18 @@ class block_basegeo(block_base):
         self.li_tstr = self.read_list(OFFSET_LI_TSTR)        # наименования на разных языках
 
         # ---------------------------------------------------
-        self.write_raw(name="c:/temp/_packed_block.bin")        # ame: str = "c:/temp/_base_block.bin
+        # self.write_raw(name="c:/temp/_packed_block.bin")
         # распаковать, если carin-packed
         if not self.is_unpacked and self.head.arch_type == 1:
             unpacker = bitstream(self)
             self._raw = memoryview(unpacker.decode())
             self.is_unpacked = True
             # сразу записать - на случай если при разборке упадёт
-            self.write_raw(name="c:/temp/_base_block.bin")
+            # self.write_raw(name="c:/temp/_base_block.bin")
 
         # ---------------------------------------------------
-        self.toc = toc()        # new TOC   TODO: 4del
-        self.___setup_toc()        # toc - table of contents   TODO: 4del
-        return  # self.categ = {}         # TODO: 4del
-
-        # и, наконец, всё содержимое
-        # self.arr_shapes = []
-
-        pass
-    
-    # @property
-    # def data_size(self) -> int:
-    #     """
-    #     Размер уже распакованных данных, начиная с 0
-    #     """
-    #     return len(self._raw)
+        self.toc = toc()                # new TOC   TODO: 4del
+        self.___setup_toc()             # toc - table of contents   TODO: 4del
 
     def max_bounds(self):
         x_b = self.max_x()
@@ -132,31 +117,6 @@ class block_basegeo(block_base):
         max_y = max_y >> self.shift_scale
         return max_y
 
-    # def show_main_info(self) -> None:
-    #     """
-    #     debug function for printing main information
-    #     """
-    #     print(f"\n{self.vdo.file_path}\n{self.head.bladdr}  {self.head.bltype}: 0x{self.head.bltype.value:02x}")
-    #     end = f"\tnext ptr: {(self.toc.li_cat.cnt + 1) * 4 + self.toc.li_cat.ptr:04X}" if self.toc.li_cat.cnt else ""  # noqa
-    #     print(f"cat {self.toc.li_cat} {end}")
-    #     end = f"\tnext ptr: {(self.toc.li_shp.cnt + 1) * 0x14 + self.toc.li_shp.ptr:04X}" if self.toc.li_shp.cnt else ""  # noqa
-    #     print(f"shp {self.toc.li_shp} {end}")
-    #     end = f"\tnext ptr: {(self.toc.li_lin.cnt + 1) * 0x10 + self.toc.li_lin.ptr:04X}" if self.toc.li_lin.cnt else ""  # noqa
-    #     print(f"lin {self.toc.li_lin} {end}")
-    #     # size poi = 6, poi got after vrtx. There are no zero poi
-    #     end = f"\tnext ptr: {(self.toc.li_poi.cnt) * 6 + self.toc.li_poi.ptr:04X}" if self.toc.li_poi.cnt else ""  # noqa
-    #     print(f"poi {self.toc.li_poi} {end}")
-    #     end = f"\tnext ptr: {(self.toc.li_vrtx.cnt) * 4 + self.toc.li_vrtx.ptr:04X}" if self.toc.li_vrtx.cnt else ""  # noqa
-    #     print(f"vrt {self.toc.li_vrtx} {end}")
-    #     end = f"\tnext ptr: {(self.toc.li_tstr.cnt) * 4 + self.toc.li_tstr.ptr:04X}" if self.toc.li_tstr.cnt else ""  # noqa
-    #     print(f"tst {self.toc.li_tstr} {end}")
-    #     print(f"   strs from {self.toc.START_TXT:04X}")
-    #     print(f"Map_hex: {self.map.hex}")
-    #     print(f"{self.map}")
-    #     print(f"Максимальные Х и У: {self.max_bounds()} \n")
-    #     print(f"\nMax PTR bites: {self.max_PTR_bits()}")
-    #     pass
-
     def ___setup_toc(self) -> None:
         """
         Returns:
@@ -169,33 +129,6 @@ class block_basegeo(block_base):
         self.toc.li_poi = self.read_list(OFFSET_LI_POI)
         self.toc.li_tstr = self.read_list(OFFSET_LI_TSTR)
         self.toc.START_TXT = self.toc.li_tstr.ptr + TSTR.size * self.toc.li_tstr.cnt
-
-    # def ___setup_objects(self) -> None:
-    #     """
-    #     4del it
-    #     """
-    #     # every cat
-    #     pc = self.toc.li_cat.ptr
-    #     for i in range(self.toc.li_cat.cnt):
-    #         curr_cat = self.read_category(pc)
-    #         pc += GEO_CATEGORY.size
-    #         print(curr_cat)
-    #         self.arr_shapes.append(curr_cat)
-    #         geos = []
-    #         obj_ptr = curr_cat.ptr
-    #         if curr_cat.draw == en_DRAW_TYPE.SHAPE:
-    #             obj_size = GEO_SHAPE.size
-    #             func = self.read_shape
-    #         else:
-    #             obj_size = GEO_LINE.size
-    #             func = self.read_line
-    #         for j in range(curr_cat.cnt):
-    #             ob = func(obj_ptr, curr_cat)
-    #             obj_ptr += obj_size
-    #             geos.append(ob)
-
-    #         self.categ[curr_cat] = geos
-    #     return
 
     def read_category(self, offset: int) -> GEO_CATEGORY:
         """
@@ -378,6 +311,9 @@ class block_basegeo(block_base):
         offset_str = self.ushort(offset)
         result = self.read_str(offset_str)
         return result
+
+
+# 0000000000000000000000000010000000000000000000000000000000001010010000101001000010100100000000000100000
 
 
 if __name__ == '__main__':

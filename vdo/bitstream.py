@@ -8,6 +8,8 @@ bitstream - class wrapper for bitarray
 
 from __future__ import annotations
 
+from QGIS_VDO.vdo.datatypes import LIST
+
 from QGIS_VDO.vdo.geotypes import (
     GEO_CATEGORY,
     GEO_SHAPE,
@@ -19,7 +21,8 @@ from QGIS_VDO.vdo.geotypes import (
 
 from QGIS_VDO.vdo.consts import (
     struct_WORD,
-    # struct_4BYTES,
+    struct_4WORD,
+    struct_WORD_TWICE,
     BITS_IN_ASCII,
     BITS_IN_BYTE,
     BITS_IN_WORD,
@@ -32,7 +35,6 @@ from QGIS_VDO.vdo.block_base import block_base
 
 BITS_IN_CATEGORY_TYPE = BITS_IN_BYTE - 1   # packed cat type len = 7 bit
 
-OFFSET_PACKED_DATA = 0x34
 # ТИПЫ БЛОКОВ archived type_1_vdo_pack
 # bmw ee bnl:  00 14 15 16 1c 1d 1e # noqa: 00 +sc4-11
 # в них незапакованы первые 0х34 # noqa: E116
@@ -72,57 +74,59 @@ class bitstream():
     #  'li_shp', 'li_lin', 'li_vrtx', 'li_poi', 'li_tstr')
 
     def __init__(self, archived_bock: block_base):
-        
-        # dbrev
+        # забираем данные для распаковки
+        self.head = archived_bock.head
         self.dbrev = archived_bock.dbrev
+        self.subrel = archived_bock.vdo.subrel
 
         # Максимальная длинна указателя в битах (по размеру распакованного блока, если на 1 меньше - word wrap align)
         # self._const_segsize * self.unarc_segcn Максимально возможное значение адреса; 2 -> 0x800 * 2-1 = 0xfff
         self.max_bits_in_ptr = archived_bock.ptr_bits_needed()      # max possible bits in near offset
 
-        # упакованы НОМЕРА вертексов, а не offs на них
-        # self.max_bits_in_vrtxnum = len(f"{(archived_bock.li_vrtx.cnt - 1):b}")
-        self.max_bits_in_vrtxnum = len(f"{(archived_bock.li_vrtx.cnt):b}")
-
-        # константы распаковки
-        (
-            self.max_bits_id_line_if_0,    # noqa id line, сколько бит читать, если флаг показывает отсутствие - 1-32, 0-this
-            self.max_bits_id_shape_if_0,   # noqa для id shape (+line?) - сколько бит читать, если флаг показывает отсутствие - 1-32, 0-this
-            self.max_bits_in_vertex_delta, # noqa столько бит в дельте XY (8, 9, a)
-            unkn_zero
-        ) = archived_bock._raw[OFFSET_PACKED_DATA:OFFSET_PACKED_DATA + 4]
-
-        # забираем данные block_basegeo для распаковки
-        self.head = archived_bock.head
-        self.map = archived_bock.map
-
-        # на сколько сдвинуть единицу координат в карте влево, чтобы получить порядок значений COORD
-        self.shift_scale = archived_bock.shift_scale
-
-        # таблица содержания
-        self.li_cat = archived_bock.li_cat  # категории
-        self.li_shp = archived_bock.li_shp     # полигоны
-        self.li_lin = archived_bock.li_lin      # полилинии
-        self.li_vrtx = archived_bock.li_vrtx     # x, y точек
-        self.li_poi = archived_bock.li_poi          # хз, что это, но это не POI
-        self.li_tstr = archived_bock.li_tstr        # наименования на разных языках
-
-        self._buf_bytes = bytes(archived_bock._raw[OFFSET_PACKED_DATA + 4:])
-        self._buf_idx = 0
-
-        # ----------------------------------------- 070CF805 0014 01 07 [14:MAP__05k200] id_line_if_0 = 0???
-        # debug raises - временно для отладки, потом вообще закомментировать эти проверки
-        # if self.max_bits_id_line_if_0 not in [0, 5, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15]:
-        #     raise ValueError(self.max_bits_id_line_if_0, f"0x{self.max_bits_id_line_if_0:X} .max_bits_id_line_if_0")  # noqa 19/0x13 ?
-        # if self.max_bits_in_vertex_delta not in [0, 7, 8, 9, 0x0a, 0xb, 0xc]:
-        #     raise ValueError(self.max_bits_in_vertex_delta, f"0x{self.max_bits_in_vertex_delta:X} .max_bits_in_vertex_delta")  # noqa
-        #     # bmw 07157901 001E 01 02 [1E:MAP__11k_11] = 0!! bits
-        if unkn_zero not in [0]:        # no cov unk_0 = 60 in _0x1d_0x07151504
-            raise ValueError(unkn_zero, f"0x{unkn_zero} .unkn_zero")
-        pass
-
-        # 0x00, 0x0e и 0x14, 0x15, 0x16, 0x1c, 0x1d, 0x1e упакованы по-разному
+        # 0x00, 0x0e и (0x14, 0x15, 0x16, 0x1c, 0x1d, 0x1e) упакованы по-разному
+        # ===============================================================================================
         if archived_bock.type in [0x14, 0x15, 0x16, 0x1c, 0x1d, 0x1e]:
+            OFFSET_PACKED_DATA = 0x34
+
+            # забираем данные block_basegeo для распаковки
+            self.map = archived_bock.map
+
+            # на сколько сдвинуть единицу координат в карте влево, чтобы получить порядок значений COORD
+            self.shift_scale = archived_bock.shift_scale
+
+            # упакованы НОМЕРА вертексов, а не offs на них
+            self.max_bits_in_vrtxnum = len(f"{(archived_bock.li_vrtx.cnt):b}")
+
+            # константы распаковки
+            (
+                self.max_bits_id_line_if_0,    # noqa id line, сколько бит читать, если флаг показывает отсутствие - 1-32, 0-this
+                self.max_bits_id_shape_if_0,   # noqa для id shape (+line?) - сколько бит читать, если флаг показывает отсутствие - 1-32, 0-this
+                self.max_bits_in_vertex_delta, # noqa столько бит в дельте XY (8, 9, a)
+                unkn_zero
+            ) = archived_bock._raw[OFFSET_PACKED_DATA:OFFSET_PACKED_DATA + 4]
+
+            # таблица содержания
+            self.li_cat = archived_bock.li_cat  # категории
+            self.li_shp = archived_bock.li_shp     # полигоны
+            self.li_lin = archived_bock.li_lin      # полилинии
+            self.li_vrtx = archived_bock.li_vrtx     # x, y точек
+            self.li_poi = archived_bock.li_poi          # хз, что это, но это не POI
+            self.li_tstr = archived_bock.li_tstr        # наименования на разных языках
+
+            self._buf_bytes = bytes(archived_bock._raw[OFFSET_PACKED_DATA + 4:])
+            self._buf_idx = 0
+            
+            # ----------------------------------------- 070CF805 0014 01 07 [14:MAP__05k200] id_line_if_0 = 0???
+            # debug raises - временно для отладки, потом вообще закомментировать эти проверки
+            # if self.max_bits_id_line_if_0 not in [0, 5, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15]:   # noqa
+            #     raise ValueError(self.max_bits_id_line_if_0, f"0x{self.max_bits_id_line_if_0:X} .max_bits_id_line_if_0")  # noqa 19/0x13 ?
+            # if self.max_bits_in_vertex_delta not in [0, 7, 8, 9, 0x0a, 0xb, 0xc]:
+            #     raise ValueError(self.max_bits_in_vertex_delta, f"0x{self.max_bits_in_vertex_delta:X} .max_bits_in_vertex_delta")  # noqa
+            #     # bmw 07157901 001E 01 02 [1E:MAP__11k_11] = 0!! bits
+            if unkn_zero not in [0]:        # no cov unk_0 = 60 in _0x1d_0x07151504
+                raise ValueError(unkn_zero, f"0x{unkn_zero} .unkn_zero")
+            pass
+
             if DEBUG_MODE:  # no cov
                 # в буффер - запакованную часть блока, далее self.unpack полностью распакует
                 from bitarray import bitarray
@@ -135,11 +139,26 @@ class bitstream():
             # чтобы после распаковки нормально работал блок - добиваем размер нулями 10110001
             self.unpacked += b'\x00' * (self.head.sizeofblock - len(self.unpacked))
             
-            self._unpack14()
+            self._unpack_14()
+        # ===============================================================================================
         elif archived_bock.type == 0x00:
             raise NotImplementedError(f"Распаковка блоков типа {archived_bock.head.bltype} не реализована")
+        # ===============================================================================================
         elif archived_bock.type == 0x0E:
-            raise NotImplementedError(f"Распаковка блоков типа {archived_bock.head.bltype} не реализована")
+            OFFSET_PACKED_DATA = 0x30
+            #
+            self.lis0_brif = archived_bock.lis0_brif
+            self.lis1_more = archived_bock.lis1_more
+            self.lis2_addinfo = archived_bock.lis2_addinfo
+            self.bladdr_0e_next = archived_bock.bladdr_0e_next
+            self.bladdr_0e_prev = archived_bock.bladdr_0e_prev
+            #
+            self.unpacked = bytearray(self.head.sizeofblock)
+            self.unpacked[:OFFSET_PACKED_DATA] = archived_bock._raw[:OFFSET_PACKED_DATA]
+            self.packed = archived_bock._raw[OFFSET_PACKED_DATA:]
+
+            self._unpack_0E()
+
         else:       # no coverage : FW не работает с иными блоками
             raise TypeError(f"Block type {archived_bock.head.bltype} cant be packed CF=1")
 
@@ -154,8 +173,159 @@ class bitstream():
 
     def decode(self):
         return self.unpacked
-    
-    def _unpack14(self) -> bytes:      # noqa 'bit_stream.unpack' is too complex (23)Flake8(C901)
+
+    # -------------------------------------------------------------------------------
+
+    def _unpack_0E(self) -> bytes:
+        """
+        функция, возвращает распакованный _raw
+        для блоков типов 0e в архивах CF=1
+        fdemusso (c) decoder_0e
+        """
+        # init values
+        prev = 0
+        next = 2
+        # qty S2 addinfo COORD and FAR_LIST elements
+        count_N = struct_WORD.unpack(self.packed[prev:next])[0]
+        prev = next
+        next += count_N * 12    # 12 = len(COORD+BLADDR)
+        # anchor table S2: COORD and BLADDR for FAR_LIST
+        raw_12 = self.packed[prev:next]    # anchor table S2
+        prev = next
+        next += 2
+        # M_hi <- bits_if0_houseno, M_lo <- bits_LIST_cnt
+        mhi_mlo = self.packed[prev:next]
+        M_hi, M_lo = mhi_mlo[0], mhi_mlo[1]
+
+        # packed data
+        self._buf_bytes = bytes(self.packed[next:])
+        self._buf_idx = 0
+
+        """
+        _dec_0e_s0(ctx, e1, e2)
+        _dec_0e_s1(ctx, e2)
+        _dec_0e_s2(ctx, count_N, raw_12, M_hi, M_lo)
+
+        s2_rec = ctx.T(T_REC_S2_0E)
+        dec_text(ctx, floor=e2.off + e2.count * s2_rec)
+        """
+        #
+        self._S0_0E_unpack_brifs()     # _dec_0e_s0(ctx, e1, e2)
+        self._S1_0E_unpack_more()      # _dec_0e_s1(ctx, e2)
+        # _dec_0e_s2(ctx, count_N, raw_12, M_hi, M_lo)
+        self._S2_0E_unpack_addinfo(count_N, raw_12, M_hi, M_lo)
+
+        """
+        s2_rec = ctx.T(T_REC_S2_0E)
+        dec_text(ctx, floor=e2.off + e2.count * s2_rec)
+        """
+        s2_rec = 24         # ADDITIONAL_INFO_0E.size
+        # dec_text(ctx, floor=e2.off + e2.count * s2_rec)
+        floor = self.lis2_addinfo.ptr + self.lis2_addinfo.cnt * s2_rec
+        self.__unpack_text(floor)
+
+    def _S2_0E_unpack_addinfo(self, count_N: int, raw_12: bytes, M_hi: int, M_lo: int) -> None:
+        """
+        _dec_0e_s2(ctx, count_N, raw_12, M_hi, M_lo) (c) fdemusso
+
+            Output per record 24 byte (✅ VERIFIED 2026-09-19, oracle: pbp m68k write trace):
+            +0   i32 longtitude x_anc        (anchor[idx_N] bytes 0-3, raw copy — memmove pbp+0x41d4)
+            +4   i32 latitude y_anc        (anchor[idx_N] bytes 4-7, raw copy — memmove pbp+0x41d4)
+            +8   u16 houseno_even_from raw_delta[0] (getbits(1)→is_16; getbits(16 if is_16 else M_hi))
+            +10  u16 houseno_even_to raw_delta[1]
+            +12  u16 houseno_odd_from raw_delta[2]
+            +14  u16 houseno_odd_to raw_delta[3]
+            +16  i32 FAR_LIST tile_0x00 anchor_f2   (anchor[idx_N] bytes 8-11, raw copy — memmove pbp+0x41ee)
+            +20  u16 val1 = getbits(s2_offset_bits(subrel)) << 1   (13 or 15 bits)
+            +22  u16 val2 = getbits(M_lo)
+        """
+        # self.lis2_addinfo    e2 = ctx.entry(2)
+        idx_N_bits = bits_needed(count_N)
+        s2_rec = 24         # ctx.T(T_REC_S2_0E)   T_REC_S2_0E=66
+
+        for i in range(self.lis2_addinfo.cnt):
+            base = self.lis2_addinfo.ptr + i * s2_rec
+            idx_N = self.pop(idx_N_bits)
+            
+            if idx_N < count_N:
+                anc = idx_N * 12
+                self.unpacked[base:base + 8] = raw_12[anc:anc + 8]              # COORD
+                self.unpacked[base + 16:base + 20] = raw_12[anc + 8:anc + 12]   # FAR_LIST
+
+            # house numbers, even-odd from-to
+            if self.pop(1):  # has_deltas
+                raw_d = []
+                for _ in range(4):
+                    is_16 = self.pop(1)
+                    w = 16 if is_16 else M_hi
+                    raw_d.append(self.pop(w))
+            else:
+                raw_d = [0x7FFF] * 4
+            # struct.pack_into(">HHHH", ctx.dst, base + 8, *raw_d)
+            struct_4WORD.pack_into(self.unpacked, base + 8, *raw_d)
+
+            # LIST for FAR_LIST
+            val1 = self.pop(s2_offset_bits(self.subrel)) << 1   # LIST.ptr
+            val2 = self.pop(M_lo)                                   # LIST.cnt
+            struct_WORD_TWICE.pack_into(self.unpacked, base + 20, val1 & 0xFFFF, val2 & 0xFFFF)
+        return
+
+    def _S0_0E_unpack_brifs(self) -> None:
+        """
+        block 0x0E cf=1 unpacker
+        S0 brifs unpack
+        """
+        pb = self.max_bits_in_ptr               # pb = ctx.ptrbits
+        pb_s1 = bits_needed(self.lis1_more.cnt)     # pb_s1 = bits_needed(e1.count)
+        s1_rec = 6 if self.dbrev == 34 else 4   # 6 or 4  s1_rec = ctx.T(T_REC_S1_0E) 65
+
+        for cur, prev, _first in _walk(self.lis0_brif, 8):       # T(T_REC_S0_0E) - brif size
+            self._unpack_write_short(pb, offset=cur)
+            # flags_lo = self.pop(2)
+            # flags_hi = self.pop(1) << 4
+            flags = self.pop(2) | (self.pop(1) << 4)
+            self.unpacked[cur + 2] = flags
+            if self.pop(1):
+                self._unpack_write_byte(3, offset=cur + 3)
+                self._unpack_write_short(pb, offset=cur + 4)
+            elif prev >= 0:
+                self.unpacked[cur + 3] = self.unpacked[prev + 3]
+                self.unpacked[cur + 4:cur + 6] = self.unpacked[prev + 4:prev + 6]
+            more_idx = self.pop(pb_s1)
+            self.unpacked[cur + 6:cur + 8] = struct_WORD.pack(more_idx * s1_rec + self.lis1_more.ptr)
+
+    def _S1_0E_unpack_more(self) -> None:
+        """
+        block 0x0E cf=1 unpacker
+        S1 more unpack
+            pb_s2 = bits_needed(e2.count)
+            s1_rec = ctx.T(T_REC_S1_0E)
+            s2_rec = ctx.T(T_REC_S2_0E)
+
+            for cur, _prev, _first in _walk(ctx, 1, s1_rec):
+                s2_idx = ctx.g(pb_s2)
+                ctx.w(cur + 0, e2.off + s2_idx * s2_rec)          # ptr -> sezione 2
+                cnt = ctx.g(pb_s2) + 2 if ctx.g(1) else 1
+                ctx.b(cur + 2, cnt)                                # count
+                ctx.b(cur + 3, ctx.g(1))                           # flag
+        """
+        pb_s2 = bits_needed(self.lis2_addinfo.cnt)
+        s1_rec = 6 if self.dbrev == 34 else 4          # s1_rec = ctx.T(T_REC_S1_0E) 65, MORE_INFO_0x0E.size
+        s2_rec = 0x18       # ctx.T(T_REC_S2_0E) 66, ADDITIONAL_INFO_0E.size
+
+        for cur, _prev, _first in _walk(self.lis1_more, s1_rec):
+            s2_idx = self.pop(pb_s2)            # ptr -> sezione 2
+            self.unpacked[cur + 0:cur + 2] = struct_WORD.pack(s2_idx * s2_rec + self.lis2_addinfo.ptr)
+            if self.pop(1):                     # count
+                cnt = self.pop(pb_s2) + 2
+            else:
+                cnt = 1
+            self.unpacked[cur + 2] = cnt
+            self._unpack_write_byte(1, offset=cur + 3)          # flag
+                        
+    # -------------------------------------------------------------------------------
+
+    def _unpack_14(self) -> bytes:      # noqa 'bit_stream.unpack' is too complex (23)Flake8(C901)
         """
         функция, возвращает распакованный _raw
         для блоков типов 14 15 16 1c 1d 1e в архивах CF=1
@@ -920,3 +1090,54 @@ class bitstream():
         # offset = от первого li_vrtx.ptr + num_vrtx * size вертекса
         vrtx_offset = self.li_vrtx.ptr + VERTEX.size * num_vrtx
         self.unpacked[offset:offset + 2] = struct_WORD.pack(vrtx_offset)
+
+
+def s2_offset_bits(subrel: int) -> int:
+    """
+    for unpack_0x0E
+    Width of the S2 `val1` field (SECTION_4 byte offset >> 1).
+
+    13 bits on sub-revision < 9 (CC-93 hardcodes `moveq #$d`, pbp+0x4248;
+    CD-IDs 2952 and 21594), 15 bits from sub-revision 9 (CD-IDs 21708 and
+    21734, whose `0x00` tiles need offsets up to 33,364). Same +2-bit step as
+    the section 6 field of type 0x00 (`db_pub+0x4604`). On the discs tested,
+    sub-revision and sector unit change together, so the data alone cannot
+    tell which of the two selects the width.
+    """
+    return 15 if subrel >= 9 else 13
+
+
+def bits_needed(n: int) -> int:
+    """pbp+0x4a68 — numero di bit per rappresentare 0..n-1, aritmetica a 16 bit."""
+    v = n & 0xFFFF
+    if v == 1:
+        return 1
+    v = (v - 1) & 0xFFFF
+    out = 0
+    while v:
+        v >>= 1
+        out += 1
+    return out
+
+
+# def _walk(ctx: Cf1Context, idx: int, recsize: int):
+def _walk(li: LIST, recsize: int):
+    """
+    (c) fdemusso
+    Itera (cur, prev, first) sui record di una sezione.
+    перебор записей по list
+    Args:
+        li: LIST
+        recsize: int - record size
+    Returns:
+        (cur, prev, is_first)
+    e = ctx.entry(idx)
+    cur, end, prev = e.off, e.off + e.count * recsize, -1
+    while cur < end:
+        yield cur, prev, cur == e.off
+        prev, cur = cur, cur + recsize
+    """
+    cur, end, prev = li.ptr, li.ptr + li.cnt * recsize, -1
+    while cur < end:
+        yield cur, prev, cur == li.ptr
+        prev, cur = cur, cur + recsize

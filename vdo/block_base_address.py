@@ -15,12 +15,11 @@ from QGIS_VDO.vdo.consts import struct_ADDR_BRIF
 
 
 OFFSET_S1 = 0x0c
-OFFSET_S3 = 0x14
 
 
 class ADDRESS(block_base):
     """
-    Parent class for address info blocks types 0x0a, 0x0d, 0x0f, 0x11(?)
+    Parent class for address info blocks types 0x0a, 0x0d, 0x0f, 0x10(?)
     """
     # __slots__ = ("")
 
@@ -28,7 +27,6 @@ class ADDRESS(block_base):
         super().__init__(bl_addr)
         self.lis0_brif = self.read_list(OFFSET_TOC)
         self.lis1_more = self.read_list(OFFSET_S1)
-        self.lis3_poicat = self.read_list(OFFSET_S3)
 
     def _make_info(self, ptr: int) -> MORE_INFO:
         """Фабричный метод: создаёт MORE_INFO из буфера. Переопределяется в потомках."""
@@ -136,9 +134,10 @@ class BRIF_ADDR(BYTESTRUCT):
             struct_ADDR_BRIF.unpack_from(self._raw)
         self.name = ""          # need fill in child
         self.location = ""      # need fill in child
-        # find another unknown variants bitemask
-        if self.bitemask not in [0, 1, 2, 0x10, 0x11, 0x12]:
-            raise ValueError(f"bitemask 0x{self.bitemask:02X} not in [0, 1, 2, 16, 17, 18]")
+        # find another unknown variants bitemask:
+        # UPD: in unpack use only bits 0, 1, 4, remove onload check
+        # if self.bitemask not in [0, 1, 2, 3, 0x10, 0x11, 0x12]:
+        #     raise ValueError(f"bitemask 0x{self.bitemask:02X} not in [0, 1, 2, 3, 16, 17, 18]")
     
         """
         0 отмечает вариант орфографии без диакритики (ü → ue) pure-ascii
@@ -164,7 +163,7 @@ class BRIF_ADDR(BYTESTRUCT):
 
     @property
     def is_shifted_name(self) -> bool:
-        """ 16 — составное название, требующее инверсии, имя содержит служебный элемент """
+        """ 16 — составное название, требующее ротации name"""
         return self.bitemask & 16
 
     def __repr__(self):

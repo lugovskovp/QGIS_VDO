@@ -27,9 +27,12 @@ struct_WORD = struct.Struct(">H")
 struct_WORD_TWICE = struct.Struct(">HH")
 struct_UINT = struct.Struct(">L")
 struct_2UINT = struct.Struct(">LL")     # 2x Unsigned Long (8 байт для COORD)
-# Структура: BLADDR(4) + char(1) + is_out(1) + LIST(4) + align(2) = 12 байт
-struct_CH_IDX = struct.Struct(">LcBLH")
+struct_CH_IDX = struct.Struct(">LcBLH")  # BLADDR(4) + char(1) + is_out(1) + LIST(4) + align(2) = 12 байт # noqa
 struct_ADDR_BRIF = struct.Struct(">HBBHH")
+struct_4WORD = struct.Struct(">HHHH")
+# 0x0e type
+struct_0E_MORE = struct.Struct(">HBBxx")
+struct_0E_ADDITIONAL_INFO = struct.Struct(">LLHHHHLL")
 
 # Бинарный DWORD 0
 ZERO_DWORD = b'\x00' * 4

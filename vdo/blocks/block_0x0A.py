@@ -27,6 +27,8 @@ from QGIS_VDO.vdo.enums import en_TeleAtlasRegion   # en_CARINET_LANGUAGE, en_PO
 # OFFSET_MORE_P_POI_CAT = 24      # offset 24: LIST to poi categories
 OFFSET_MORE_NEXT_CHIDX = 0      # offset 0: FAR_LIST на блок CH_city = 0x0d, ch_idx_cityes
 
+OFFSET_S3 = 0x14
+
 
 # -------------------------------------------------------------------------
 
@@ -37,6 +39,7 @@ class block_0x0A(ADDRESS):
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
+        self.lis3_poicat = self.read_list(OFFSET_S3)
 
     def _make_brif(self, buffer: bytearray) -> BRIF_0x0A:
         """Фабричный метод: создаёт BRIF_0xA из буфера."""

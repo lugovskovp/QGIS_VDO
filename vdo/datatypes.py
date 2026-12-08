@@ -50,10 +50,13 @@ from QGIS_VDO.vdo.consts import USHORT_BYTES_CNT, UINT_BYTES_CNT, DOUBLE_BYTES_C
 
 OFFSET_TOC = 0x08
 
-DEFAULT_DB_REVISION = 0x1e
+DEFAULT_DB_REVISION = 0x1e          # 30
+DEFAULT_DB_SUBREL = 9               # [8, 9]
 DEFAULT_ONE_SEG_SIZE = 0x800
+
 OFFSET_ONE_SEG_SIZE = 0x2c
 OFFSET_DB_REVISION = 0x1a
+OFFSET_DB_SUBREL = 0X22
 
 MAX_STR_LEN = 63    # 255
 
@@ -128,6 +131,7 @@ class VDO_FILE:
         "QGISvdoGroupName",
         "_initialized",
         "dbrev",
+        "subrel",
         "segsize",
         "file_size",
         "_file_handle",
@@ -193,6 +197,7 @@ class VDO_FILE:
             self.filename = ""
             self.file_size = 0
             self.dbrev = DEFAULT_DB_REVISION
+            self.subrel = DEFAULT_DB_SUBREL
             self.segsize = DEFAULT_ONE_SEG_SIZE
             self.QGISvdoGroupName = self._create_QGISvdoGroupName()
             self._initialized = True
@@ -210,7 +215,10 @@ class VDO_FILE:
         # Безопасное чтение метаданных напрямую через распаковку bytes
         dbrev_bytes = self.read(OFFSET_DB_REVISION, 2)
         self.dbrev = struct_WORD.unpack(dbrev_bytes)[0] if len(dbrev_bytes) == 2 else DEFAULT_DB_REVISION
-        
+
+        subrel_bytes = self.read(OFFSET_DB_SUBREL, 2)
+        self.subrel = struct_WORD.unpack(subrel_bytes)[0] if len(subrel_bytes) == 2 else DEFAULT_DB_SUBREL
+
         segsize_bytes = self.read(OFFSET_ONE_SEG_SIZE, 2)
         self.segsize = struct_WORD.unpack(segsize_bytes)[0] if len(segsize_bytes) == 2 else DEFAULT_ONE_SEG_SIZE
         
@@ -398,6 +406,7 @@ class VDO_FILE:
             new_obj.filename = os.path.basename(path_to_single)
             new_obj.file_size = os.path.getsize(path_to_single)
             new_obj.dbrev = dbrev
+            new_obj.subrel = DEFAULT_DB_SUBREL
             new_obj.segsize = segsize
             new_obj._file_handle = None
             new_obj._file_closed = True

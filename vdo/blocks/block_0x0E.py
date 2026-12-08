@@ -15,23 +15,17 @@ CF1 packeble
 from __future__ import annotations
 
 
-import struct
-
 # from QGIS_VDO.vdo.block_base import block_base
 from QGIS_VDO.vdo.block_base_address import BRIF_ADDR, MORE_INFO, ADDRESS
 from QGIS_VDO.vdo.datatypes import BLADDR, FAR_LIST, BYTESTRUCT  # , VDO_FILE  LIST,
 from QGIS_VDO.vdo.geotypes import COORD
-# from QGIS_VDO.vdo.enums import en_TeleAtlasRegion   # en_CARINET_LANGUAGE, en_POI_CAT,
-# from QGIS_VDO.vdo.consts import struct_UINT     # struct_2UINT,
+from QGIS_VDO.vdo.consts import struct_0E_MORE, struct_0E_ADDITIONAL_INFO
+from QGIS_VDO.vdo.bitstream import bitstream
 
-# OFFSET_MORE_P_POI_CAT = 24      # offset 24: LIST to poi categories
-# OFFSET_MORE_NEXT_CHIDX = 0      # offset 0: FAR_LIST на блок CH_city = 0x0d, ch_idx_cityes
 
 OFFSET_S2 = 0x10
-
-
-struct_MORE_0E = struct.Struct(">HBBxx")
-struct_ADDITIONAL_INFO_0E = struct.Struct(">LLHHHHLL")
+OFFSET_NEXT_0E = 0x28
+OFFSET_PREV_0E = 0x2C
 
 
 # -------------------------------------------------------------------------
@@ -45,7 +39,22 @@ class block_0x0E(ADDRESS):
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
-        self.lis2__unk = self.read_list(OFFSET_S2)
+        self.lis2_addinfo = self.read_list(OFFSET_S2)
+        self.bladdr_0e_next = self.read_bladdr(OFFSET_NEXT_0E)
+        self.bladdr_0e_prev = self.read_bladdr(OFFSET_PREV_0E)
+        # check always zero  header places
+        for ptr in range(0x14, 0x28, 4):
+            if self.uint(ptr):
+                raise ValueError(f"toc_li: {ptr} not 0 in {bl_addr}")
+        # unpack if need, если carin-packed
+        if not self.is_unpacked and self.head.arch_type == 1:
+            unpacker = bitstream(self)
+            self._raw = memoryview(unpacker.decode())
+            self.is_unpacked = True
+            # сразу записать - на случай если при разборке упадёт
+            # self.write_raw(name="c:/temp/_0x0E_block.bin")
+
+    # -------------------------------------------------------------------------------
 
     def _make_brif(self, buffer: bytearray) -> BRIF_0x0E:
         """Фабричный метод: создаёт BRIF_0xC из буфера."""
@@ -57,8 +66,8 @@ class block_0x0E(ADDRESS):
 
     def get_moreinfo(self, ptr: int) -> MORE_INFO_0x0E:
         """ """
-        # mi_size = 56 if self.dbrev == 34 else 44        # TODO: read sizes MORE_INFO_0xA from 0x12
-        mi_size = MORE_INFO_0x0E.size
+        #         # TODO: read sizes MORE_INFO_0xA from 0x12
+        mi_size = MORE_INFO_0x0E.size       # 6
         buf = self.read(ptr, mi_size)
         moreinfo = MORE_INFO_0x0E(buf, self)
         return moreinfo
@@ -75,7 +84,7 @@ class BRIF_0x0E(BRIF_ADDR):
 class MORE_INFO_0x0E(MORE_INFO):
     """
     - **Section 1** (Edges/Attributes, `T[0x41]` = 6 bytes):
-            struct_MORE_0E = struct.Struct(">HBBxx")
+            struct_0E_MORE = struct.Struct(">HBBxx")
     0: WORD ptr_additional_info_s2
     2: BYTE cnt/qty of its additional_info_s2
     3: BYTE is_has_houseno - (at least one of its S2 records has a non-`0x7FFF` range)
@@ -87,11 +96,11 @@ class MORE_INFO_0x0E(MORE_INFO):
     def __init__(self, buffer: bytearray, parent: block_0x0E) -> None:
         super().__init__(buffer, self.size)
         self.parent = parent
-        # struct_MORE_0E = struct.Struct(">HBBxx")
+        # struct_0E_MORE = struct.Struct(">HBBxx")
         (self.ptr_addinfo,
          self.qty,
          self.is_has_houseno,
-         ) = struct_MORE_0E.unpack(buffer)
+         ) = struct_0E_MORE.unpack(buffer)
 
         if self.is_has_houseno not in [0, 1]:
             raise ValueError(f"self.is_has_houseno {self.is_has_houseno} not in [0, 1]")
@@ -108,15 +117,10 @@ class MORE_INFO_0x0E(MORE_INFO):
         pass
 
     def __repr__(self):
-        def _hn(v):
-            return "" if v == 0x7fff else str(v)
-
-        return (
-            f"{self.tile_00_coo} "
-            f"{_hn(self.houseno_even_from)}-{_hn(self.houseno_even_to)}, "
-            f"{_hn(self.houseno_odd_from)}-{_hn(self.houseno_odd_to)}: "
-            f"{self.fl_tile_00}"
-        )
+        res = f"{self.qty}"
+        res += " segs," if self.qty > 1 else " seg,"
+        res += "" if self. is_has_houseno else " wo house nums,"
+        return res
 
     def get_chidx(self) -> FAR_LIST | None:
         """
@@ -136,19 +140,19 @@ class ADDITIONAL_INFO_0E(BYTESTRUCT):
     +12	u16	from odd house numbers, low (0x7FFF pair = none)
     +14	u16	to odd house numbers, high
     +16	u32	FAR_LIST to tile's SECTION_4 (road segments)
-    struct_ADDITIONAL_INFO_0E = struct..
+    struct_0E_ADDITIONAL_INFO = (">LLHHHHLL")
     """
     size = 24
 
     def __init__(self, buffer: bytearray, parent: block_0x0E) -> None:
         """
-        struct_ADDITIONAL_INFO_0E =  struct.Struct(">LLHHHHLL")
+        struct_0E_ADDITIONAL_INFO =  struct.Struct(">LLHHHHLL")
         """
         super().__init__(buffer, self.size)
         (lon, lat,
          self.houseno_even_from, self.houseno_even_to,
          self.houseno_odd_from, self.houseno_odd_to,
-         _, _) = struct_ADDITIONAL_INFO_0E.unpack(buffer)
+         _, _) = struct_0E_ADDITIONAL_INFO.unpack(buffer)
         self.tile_00_coo = COORD(lon, lat)
         self.fl_tile_00 = FAR_LIST(self.read(16, FAR_LIST.size), parent.vdo)
 
@@ -175,11 +179,14 @@ if __name__ == '__main__':
     # vdo = vdo34ee
 
     if vdo is vdo34bnl:
-        int_bla = 0x1fcb01
+        int_bla = 0x1fcb01      # 0x0e pure
+        int_bla = 0x1f9604      # 0x0e cf1 packed
     elif vdo is vdobmv:
         int_bla = 0x01d1f
+    elif vdo is vdo30:
+        int_bla = None
     elif vdo is vdo34ee:
-        int_bla = 0x0FE6706         # 00FE6706 000E 00 00 [0E:ROAD]
+        int_bla = 0x0FE6706         # 0x0e pure 00FE6706 000E 00 00 [0E:ROAD]
 
     e_block: block_0x0E = vdo.get_block(vdo.get_bladdr(int_bla))
 
@@ -189,7 +196,7 @@ if __name__ == '__main__':
 
     for brif in all_brifs:
         aamore = e_block.get_moreinfo(brif.ptr_info)
-        print(aamore, brif.name)
+        print(aamore, brif.name.upper(), f"[{brif.bitemask}]")
         pass
     pass
 
@@ -243,7 +250,4 @@ fdemusso 03-road-network(c):
     | `+16`  | i32  | `anchor_f2` — anchor bytes 8-11 (raw copy, `memmove pbp+0x41ee`) |
     | `+20`  | u16  | `val1 = getbits(13 or 15) << 1` (15 from sub-revision 9) |
     | `+22`  | u16  | `val2 = getbits(M_lo)` |
-
-
-
 """

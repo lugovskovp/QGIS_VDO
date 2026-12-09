@@ -16,6 +16,7 @@ from __future__ import annotations
 
 
 # from QGIS_VDO.vdo.block_base import block_base
+from QGIS_VDO.vdo.block_base_address import OFFSET_NEXT_BLADDR, OFFSET_PREV_BLADDR
 from QGIS_VDO.vdo.block_base_address import BRIF_ADDR, MORE_INFO, ADDRESS
 from QGIS_VDO.vdo.datatypes import BLADDR, FAR_LIST, BYTESTRUCT  # , VDO_FILE  LIST,
 from QGIS_VDO.vdo.geotypes import COORD
@@ -24,8 +25,6 @@ from QGIS_VDO.vdo.bitstream import bitstream
 
 
 OFFSET_S2 = 0x10
-OFFSET_NEXT_0E = 0x28
-OFFSET_PREV_0E = 0x2C
 
 
 # -------------------------------------------------------------------------
@@ -40,8 +39,8 @@ class block_0x0E(ADDRESS):
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
         self.lis2_addinfo = self.read_list(OFFSET_S2)
-        self.bladdr_0e_next = self.read_bladdr(OFFSET_NEXT_0E)
-        self.bladdr_0e_prev = self.read_bladdr(OFFSET_PREV_0E)
+        self.bladdr_0e_next = self.read_bladdr(OFFSET_NEXT_BLADDR)
+        self.bladdr_0e_prev = self.read_bladdr(OFFSET_PREV_BLADDR)
         # check always zero  header places
         for ptr in range(0x14, 0x28, 4):
             if self.uint(ptr):
@@ -90,12 +89,11 @@ class MORE_INFO_0x0E(MORE_INFO):
     3: BYTE is_has_houseno - (at least one of its S2 records has a non-`0x7FFF` range)
   - 4: WORD: zero_align
     """
-
     size = 6
 
     def __init__(self, buffer: bytearray, parent: block_0x0E) -> None:
-        super().__init__(buffer, self.size)
-        self.parent = parent
+        # у родителя - get_chidx(), self.parent = parent
+        super().__init__(buffer, self, size=self.size)
         # struct_0E_MORE = struct.Struct(">HBBxx")
         (self.ptr_addinfo,
          self.qty,
@@ -250,4 +248,7 @@ fdemusso 03-road-network(c):
     | `+16`  | i32  | `anchor_f2` — anchor bytes 8-11 (raw copy, `memmove pbp+0x41ee`) |
     | `+20`  | u16  | `val1 = getbits(13 or 15) << 1` (15 from sub-revision 9) |
     | `+22`  | u16  | `val2 = getbits(M_lo)` |
+
+    ** text_section**
+
 """

@@ -9,19 +9,22 @@ from typing import Generator    # Iterator, TypeVar
 
 from QGIS_VDO.vdo.block_base import block_base
 from QGIS_VDO.vdo.datatypes import BYTESTRUCT, BLADDR, LIST, FAR_LIST, OFFSET_TOC   # VDO_FILE,
-from QGIS_VDO.vdo.geotypes import POI_CATEGORY
+# from QGIS_VDO.vdo.geotypes import POI_CATEGORY
 from QGIS_VDO.vdo.enums import en_CARINET_LANGUAGE      # , en_POI_CAT, en_TeleAtlasRegion
 from QGIS_VDO.vdo.consts import struct_ADDR_BRIF
 
 
 OFFSET_S1 = 0x0c
 
+OFFSET_NEXT_BLADDR = 0x28
+OFFSET_PREV_BLADDR = 0x2C
+
 
 class ADDRESS(block_base):
     """
     Parent class for address info blocks types 0x0a, 0x0d, 0x0f, 0x10(?)
     """
-    # __slots__ = ("")
+    __slots__ = ("lis0_brif", "lis1_more")
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
@@ -40,6 +43,8 @@ class ADDRESS(block_base):
         ch_idx = info.get_chidx()
         return ch_idx
 
+    # brif <<
+
     def _make_brif(self, buffer: bytearray) -> BRIF_ADDR:
         """Фабричный метод: создаёт BRIF из буфера. Переопределяется в потомках."""
         return BRIF_ADDR(buffer)
@@ -51,7 +56,7 @@ class ADDRESS(block_base):
         if brif._pstr_location:
             brif.location = self.read_str(brif._pstr_location)
         # bitemask & 16 — составное название, инвертировать: первое слово → в конец
-        if brif.bitemask & 16:
+        if brif.is_shifted_name:        # bitemask & 16:
             parts = brif.name.split()
             brif.name = " ".join(parts[1:] + [parts[0]])
         return brif
@@ -68,30 +73,31 @@ class ADDRESS(block_base):
             yield self.read_brif(offset)
             offset += BRIF_ADDR.size
 
-    def read_poi_categories(self, li_poicat: LIST) -> list[POI_CATEGORY] | None:
-        """
-        """
-        if li_poicat is None:
-            return None
-        result = []
-        offset = li_poicat.ptr
-        for _ in range(li_poicat.cnt):
-            poicat = POI_CATEGORY(self.read(offset, POI_CATEGORY.size * 2), self.vdo)
-            result.append(poicat)
-            offset += POI_CATEGORY.size
-        return result
+    # brif >>
+
+    # def read_poi_categories(self, li_poicat: LIST) -> list[POI_CATEGORY] | None:
+    #     """
+    #     """
+    #     if li_poicat is None:
+    #         return None
+    #     result = []
+    #     offset = li_poicat.ptr
+    #     for _ in range(li_poicat.cnt):
+    #         poicat = POI_CATEGORY(self.read(offset, POI_CATEGORY.size * 2), self.vdo)
+    #         result.append(poicat)
+    #         offset += POI_CATEGORY.size
+    #     return result
 
 
 class MORE_INFO(BYTESTRUCT):
     """
+
     """
-    # __slots__ = ("")
+    __slots__ = ("parent")
     size = 0
 
     def __init__(self, buffer, parent, size=None):
         super().__init__(buffer, size)
-        # self.parent_p_poi_cat = -1   # установить при реализации в потомке
-        # self.parent_p_ch_idx = -1   # установить при реализации в потомке
         self.parent = parent
 
     def get_chidx(self) -> FAR_LIST | None:
@@ -110,9 +116,9 @@ class BRIF_ADDR(BYTESTRUCT):
         baseoffset: offset блока, в котором работаем
     Attributes:
         0: PSTR    WORD pstr_name nearPtr to 0-ended str
-        2: byte    is_alias - flag alias or main name
-        3: byte    en_native_lang - enum country native language
-        4: const ushort    zero(0)  allways 0
+        2: ubyte    is_alias - flag alias or main name
+        3: ubyte    en_native_lang - enum country native language
+        4: PSTR     pstr_locality, may be 0 -> empty
         6: WORD      p_moreinfo near ptr to item of MORE_INFO_0xA
         tst = BRIF_0xA(b'\x00\x10\x01\x07\x00\x00\x01\x00')
     '''
@@ -125,13 +131,13 @@ class BRIF_ADDR(BYTESTRUCT):
         'name',
         'location',
     )
-        
     size: int = struct_ADDR_BRIF.size       # 8
 
     def __init__(self, buffer: bytearray) -> None:
         super().__init__(buffer, struct_ADDR_BRIF.size)       # 8 - self.bytescnt
-        (self._pstr_name, self.bitemask, self.en_lang, self._pstr_location, self.ptr_info) = \
+        (self._pstr_name, self.bitemask, int_en_lang, self._pstr_location, self.ptr_info) = \
             struct_ADDR_BRIF.unpack_from(self._raw)
+        self.en_lang = en_CARINET_LANGUAGE(int_en_lang)
         self.name = ""          # need fill in child
         self.location = ""      # need fill in child
         # find another unknown variants bitemask:
@@ -174,7 +180,8 @@ class BRIF_ADDR(BYTESTRUCT):
     def native_lang(self) -> str:
         """ На каком языке разговаривают в стране """
         try:
-            lang = en_CARINET_LANGUAGE(self.en_lang).name
+            # lang = en_CARINET_LANGUAGE(self.en_lang).name
+            lang = self.en_lang.name
         except ValueError:          # Exception as e:
             raise ValueError(f"Value: {self.en_lang} <<< not found in CARINET_LANGUAGE")
         return lang

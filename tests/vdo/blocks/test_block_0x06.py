@@ -227,12 +227,12 @@ def test_block_06_s0_list(block_06_fixture):
 # ======================================================================
 
 def test_block_06_s0_list_load_extended(block_06_fixture):
-    """4.1 get_all_items_extended вызывает get_poi для каждого item"""
+    """4.1 get_all_items_extended вызывает read_poi для каждого item"""
     block, _ = block_06_fixture
 
     mock_poi = MagicMock()
     mock_block_0x10 = MagicMock()
-    mock_block_0x10.get_poi.return_value = mock_poi
+    mock_block_0x10.read_poi.return_value = mock_poi
 
     # Создаём mock vdo с замоканным get_block
     mock_vdo = MagicMock()
@@ -245,12 +245,12 @@ def test_block_06_s0_list_load_extended(block_06_fixture):
     try:
         items = list(block.get_all_items_extended())
 
-        # get_poi должен быть вызван для каждого item
-        assert mock_block_0x10.get_poi.call_count == len(items)
+        # read_poi должен быть вызван для каждого item
+        assert mock_block_0x10.read_poi.call_count == len(items)
         assert len(items) > 0
 
-        # Проверим первый вызов get_poi — аргумент это ptr10
-        first_call = mock_block_0x10.get_poi.call_args_list[0]
+        # Проверим первый вызов read_poi — аргумент это ptr10
+        first_call = mock_block_0x10.read_poi.call_args_list[0]
         assert first_call[0][0] == items[0]._ptr10
 
         # У item должен появиться атрибут poi

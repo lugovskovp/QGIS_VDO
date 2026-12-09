@@ -30,6 +30,8 @@ struct_2UINT = struct.Struct(">LL")     # 2x Unsigned Long (8 байт для CO
 struct_CH_IDX = struct.Struct(">LcBLH")  # BLADDR(4) + char(1) + is_out(1) + LIST(4) + align(2) = 12 байт # noqa
 struct_ADDR_BRIF = struct.Struct(">HBBHH")
 struct_4WORD = struct.Struct(">HHHH")
+# 0x0c type
+struct_MORE_0C = struct.Struct(">LLLLHHL")
 # 0x0e type
 struct_0E_MORE = struct.Struct(">HBBxx")
 struct_0E_ADDITIONAL_INFO = struct.Struct(">LLHHHHLL")

@@ -587,106 +587,115 @@ class POI_CATEGORY(BYTESTRUCT):
         return self.__repr__()
 
 
-class POI_BRIF(BYTESTRUCT):
-    """
-    from block_0x10
-    (c) fdemusso
-    0x00   2   NAME_PTR
-        ~0x02   2   TYPE          (2 in 94% of records on DB-REL 22, >99% on DB-REL 34)~
-    0x02 - is 2 bytes: is_alias flag (0/1) and en_CARINET_LANGUAGE.value
-    0x04   2   LOCALITY_PTR  or 0; shown after the post-town initial ("S.-LOCALITY")
-    0x06   2   DETAIL_PTR    byte offset of an S1 record
-    """
-    __slots__ = ('_ptr_name', 'alias', 'en_Lang', '_ptr_locality',
-                 '_ptr_more', 'name' , 'locality')
+# class POI_BRIF(BYTESTRUCT):  same as BRIF_ADDR
+#     """
+#     from block_0x10
+#     (c) fdemusso
+#     0x00   2   NAME_PTR
+#         ~0x02   2   TYPE          (2 in 94% of records on DB-REL 22, >99% on DB-REL 34)~
+#     0x02 - is 2 bytes: is_alias flag (0/1) and en_CARINET_LANGUAGE.value
+#     0x04   2   LOCALITY_PTR  or 0; shown after the post-town initial ("S.-LOCALITY")
+#     0x06   2   DETAIL_PTR    byte offset of an S1 record
+#     """
+#     __slots__ = ('_ptr_name', 'alias', 'en_Lang', '_ptr_locality',
+#                  '_ptr_more', 'name' , 'locality')
 
-    size: int = 8
+#     size: int = 8
 
-    def __init__(self, buffer: ReadableBuffer):
-        super().__init__(buffer)
-        (self._ptr_name, alias, en_Lang,
-         self._ptr_locality, self._ptr_more) = struct_POI_BRIF.unpack_from(self._raw, 0)  # (">HBBHH
-        self.en_Lang = en_CARINET_LANGUAGE(en_Lang)
-        # TYPE field: 0=main name, 1=alias, 2=common (94% DB-REL 22, >99% DB-REL 34)
-        # if alias in (0, 2):
-        if alias in [0, 1, 2]:
-            self.alias = alias
-        else:
-            raise NotImplementedError(f"Byte alias: {alias} is neither zero, not 1. \
-                                      {struct_POI_BRIF.unpack_from(self._raw, 0)}")
-        self.name = ''
-        self.locality = ''  # Read city.." if self._ptr_city else ""
+#     def __init__(self, buffer: ReadableBuffer):
+#         super().__init__(buffer)
+#         (self._ptr_name, alias, en_Lang,
+#          self._ptr_locality, self._ptr_more) = struct_POI_BRIF.unpack_from(self._raw, 0)  # (">HBBHH
+#         self.en_Lang = en_CARINET_LANGUAGE(en_Lang)
+#         # TYPE field: 0=main name, 1=alias, 2=common (94% DB-REL 22, >99% DB-REL 34)
+#         # if alias in (0, 2):
+#         if alias in [0, 1, 2]:
+#             self.alias = alias
+#         else:
+#             raise NotImplementedError(f"Byte alias: {alias} is neither zero, not 1. \
+#                                       {struct_POI_BRIF.unpack_from(self._raw, 0)}")
+#         self.name = ''
+#         self.locality = ''  # Read city.." if self._ptr_city else ""
         
-    def __repr__(self):
-        a = f' (alias: {self.alias})' if self.alias else ''
-        s = f" [{self.locality}]" if self._ptr_locality else ''
-        b = f"{self.name}{a}{s}: {self.en_Lang.name}"
-        return b
+#     def __repr__(self):
+#         a = f' (alias: {self.alias})' if self.alias else ''
+#         s = f" [{self.locality}]" if self._ptr_locality else ''
+#         b = f"{self.name}{a}{s}: {self.en_Lang.name}"
+#         return b
 # POI_BRIF
     
 # ===============================================
 
 
-class POI_DETAILS(BYTESTRUCT):
-    """
-    from block_0x10
-    (c) fdemusso
-    S1 — `n1` detail records, 40 bytes (`T[0x2f]`; the other candidate, `T[0x51]`, is 28
-    on DB-REL 22):
+# class POI_DETAILS(BYTESTRUCT):
+#     """
+#     from block_0x10
+#     (c) fdemusso
+#     S1 — `n1` detail records, 40 bytes (`T[0x2f]`; the other candidate, `T[0x51]`, is 28
+#     on DB-REL 22):
 
-    ```LHHHHHLHLHHL
-    off  size  field
-    0x00   4   X             absolute, same frame as §7
-    0x04   4   Y
-    0x08   2   LINK_PTR      byte offset of an S4 road link (the record's own in 77,711 / 92,774)
-    0x0A   2   1             (92,305 / 92,774 on CD-ID 2952)
-    0x0C   2   BRAND_PTR     or 0
-    0x0E   2   STREET_PTR
-    0x10   2   CITY_PTR
-    0x12   2   ~COUNTY_PTR~  ppl: region
-    0x14   2   COUNTRY_PTR   (`england`, `scotland`, `wales`, `france`, …)
-    0x16   4   0             (92,308 / 92,774) ppl: not seems as zero
-    0x1A   2   HOUSE_NO_PTR
-    0x1C   4   POI_ID        u16 prefix (0x0113, 0x0114, 0x0115, … on CD-ID 2952) + u16 serial;
-                            the same in every copy of the POI and in its 0x06 records
-    0x20   2   PHONE_PTR
-    0x22   2   POSTCODE_PTR  (outward code + first inward digit, e.g. "sw7 2"; 0 on DB-REL 22)
-    0x24   4   0             (all)
-    """
-    __slots__ = ('coord', 'li_road', '_ps_brand', '_ps_street', '_ps_city', '_ps_region', '_ps_country', '_ps_street',
-                 'zero1', '_ps_house', 'id', '_ps_phone', '_ps_postcode')
-    #  'brand', 'id', 'postcode', 'phone', 'houseno', 'country', 'region', 'city', 'street')
+#     ```LHHHHHLHLHHL
+#     off  size  field
+#     0x00   4   X             absolute, same frame as §7
+#     0x04   4   Y
+#     0x08   2   LINK_PTR      byte offset of an S4 road link (the record's own in 77,711 / 92,774)
+#     0x0A   2   1             (92,305 / 92,774 on CD-ID 2952)
+#     0x0C   2   BRAND_PTR     or 0
+#     0x0E   2   STREET_PTR
+#     0x10   2   CITY_PTR
+#     0x12   2   ~COUNTY_PTR~  ppl: location region
+#     0x14   2   COUNTRY_PTR   (`england`, `scotland`, `wales`, `france`, …)
+#     0x16   4   0             (92,308 / 92,774) ppl: not seems as zero
+#     0x1A   2   HOUSE_NO_PTR
+#     0x1C   4   POI_ID        u16 prefix (0x0113, 0x0114, 0x0115, … on CD-ID 2952) + u16 serial;
+#                             the same in every copy of the POI and in its 0x06 records
+#     0x20   2   PHONE_PTR
+#     0x22   2   POSTCODE_PTR  (outward code + first inward digit, e.g. "sw7 2"; 0 on DB-REL 22)
+#     0x24   4   0             (all)
+#     """
+#     __slots__ = ('coord', 'li_road', '_ps_brand', '_ps_street', '_ps_city', '_ps_region', '_ps_country', '_ps_street',
+#                  'zero1', '_ps_house', 'id', '_ps_phone', '_ps_postcode')
+#     #  'brand', 'id', 'postcode', 'phone', 'houseno', 'country', 'region', 'city', 'street')
 
-    size: int = 0x28
+#     size: int = 0x28
 
-    def __init__(self, buffer: ReadableBuffer):
-        super().__init__(buffer)
-        self.coord = COORD(self.read(0, COORD.size))
-        (road_ptr, road_cnt, self._ps_brand, self._ps_street, self._ps_city,
-            self._ps_region, self._ps_country, self.zero1, zero2, self._ps_house,
-            self.id, self._ps_phone, self._ps_postcode,
-            zero3) = struct_POI_DETAILS.unpack_from(self._raw, 8)  # ">LHHHHHHHHLHHL"
+#     def __init__(self, buffer: ReadableBuffer):
+#         super().__init__(buffer)
+#         self.coord = COORD(self.read(0, COORD.size))
+#         (road_ptr, road_cnt, self._ps_brand, self._ps_street, self._ps_city,
+#             self._ps_region, self._ps_country, self.zero1, zero2, self._ps_house,
+#             self.id, self._ps_phone, self._ps_postcode,
+#             zero3) = struct_POI_DETAILS.unpack_from(self._raw, 8)  # ">LHHHHHHHHLHHL"
 
-        # if (self.zero1 and self.zero1 != 1) or zero2 or zero3:
-        # NotImplementedError: POI_DETAILS z1: 0, z2: 0, z3: 65536
-        # 10.MRE_13_14 0xAE5401
-        if (self.zero1 and self.zero1 != 1) or zero2:
-            raise NotImplementedError(f"POI_DETAILS z1: {self.zero1}, z2: {zero2}, z3: {zero3}")
-        self.li_road = LIST(struct_LIST.pack(road_ptr, road_cnt))
-        # zero=1 = aeroport twente, closed from 2008
+#         # if (self.zero1 and self.zero1 != 1) or zero2 or zero3:
+#         # NotImplementedError: POI_DETAILS z1: 0, z2: 0, z3: 65536
+#         # 10.MRE_13_14 0xAE5401
+#         if (self.zero1 and self.zero1 != 1) or zero2:
+#             raise NotImplementedError(f"POI_DETAILS z1: {self.zero1}, z2: {zero2}, z3: {zero3}")
+#         self.li_road = LIST(struct_LIST.pack(road_ptr, road_cnt))
+#         # zero=1 = aeroport twente, closed from 2008
+        
         
 # POI_DETAILS
 
+# from QGIS_VDO.vdo.blocks.block_0x10 import BRIF_0x10
 
-class POI(POI_BRIF):
+
+class POI():
     """
     block 0x10 - extended
     """
-    __slots__ = ('brand', 'id', 'raw_road', 'coord', '_zero1',
-                 'postcode', 'phone', 'houseno', 'country', 'region', 'city', 'street')
+    __slots__ = (
+        'name', 'location', 'en_lang', 'bitemask',
+        'brand', 'id', 'raw_road', 'coord', '_zero1',
+        'postcode', 'phone', 'houseno', 'country', 'region', 'city', 'street')
 
-    def __init__(self, mem_buff):
-        super().__init__(mem_buff)
+    def __init__(self, brif):       # brif: BRIF_0x10):
+        self.name = brif.name.upper()
+        self.location = brif.location.upper()
+        self.en_lang = brif.en_lang
+        self.bitemask = brif.bitemask
+        # super().__init__(mem_buff)
         self.brand = ''
         self.postcode = ''
         self.phone = ''

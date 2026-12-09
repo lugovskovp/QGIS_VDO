@@ -18,6 +18,7 @@ else:
 from itertools import groupby
 
 from QGIS_VDO.vdo.block_base import block_base
+from QGIS_VDO.vdo.blocks import block_0x10
 from QGIS_VDO.vdo.datatypes import BLADDR   # BYTESTRUCT,
 from QGIS_VDO.vdo.geotypes import MAP_AREA, COORD, POI_ITEM
 
@@ -54,7 +55,7 @@ class block_0x06(block_base):
         Итератор полных значений - с получением информации из 0x10 блоков
         """
         def get_bladdr10(poi: POI_ITEM):
-            """Функция для сортировки"""
+            """Функция для сортировки по bladdr"""
             return poi._bladr10
         
         # получаем список всех итемов, отсортированный по значению poi._bladr10
@@ -62,9 +63,9 @@ class block_0x06(block_base):
         # группируем, чтобы не перечитывать block_10
         for bladr10, group in groupby(sorted_poi, key=get_bladdr10):
             # bla_0x10 = self.vdo.get_bladdr(bladr10)
-            block_0x10 = self.vdo.get_block(self.vdo.get_bladdr(bladr10))
+            bl_0x10: block_0x10 = self.vdo.get_block(self.vdo.get_bladdr(bladr10))
             for poi in group:
-                poi.poi = block_0x10.get_poi(poi._ptr10)
+                poi.poi = bl_0x10.read_poi(poi._ptr10)
                 yield poi
             pass
         pass

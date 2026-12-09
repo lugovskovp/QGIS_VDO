@@ -20,12 +20,13 @@ from __future__ import annotations
 from QGIS_VDO.vdo.block_base_address import BRIF_ADDR, MORE_INFO, ADDRESS
 from QGIS_VDO.vdo.datatypes import BLADDR, LIST, FAR_LIST     # BYTESTRUCT, , VDO_FILE
 # from QGIS_VDO.vdo.enums import en_TeleAtlasRegion   # en_CARINET_LANGUAGE, en_POI_CAT,
-from QGIS_VDO.vdo.consts import struct_UINT     # struct_2UINT,
+from QGIS_VDO.vdo.consts import struct_UINT, struct_2UINT, struct_MORE_0C
 
 # OFFSET_MORE_P_POI_CAT = 24      # offset 24: LIST to poi categories
 # OFFSET_MORE_NEXT_CHIDX = 0      # offset 0: FAR_LIST на блок CH_city = 0x0d, ch_idx_cityes
 
 OFFSET_S3 = 0x14
+OFFSET_S7 = 0x24
 
 
 # -------------------------------------------------------------------------
@@ -33,11 +34,13 @@ OFFSET_S3 = 0x14
 class block_0x0C(ADDRESS):
     """
     Cityes address info block
+
     """
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
         self.lis3_poicat = self.read_list(OFFSET_S3)
+        self.lis7_poicat = self.read_list(OFFSET_S7)
 
     def _make_brif(self, buffer: bytearray) -> BRIF_0x0C:
         """Фабричный метод: создаёт BRIF_0xC из буфера."""
@@ -72,37 +75,49 @@ class MORE_INFO_0x0C(MORE_INFO):
         16: ushort   seems_ID <bgcolor=cYellow, fgcolor=cBlue>;
         18: CONST_S  align(0);
         20: v34: CONST_I  align(0);
-        20: v30: LIST ?
+        20: v30: LIST li_poicat
     """
     size = 24
 
     def __init__(self, buffer: bytearray, parent: block_0x0C) -> None:
-        super().__init__(buffer, self.size)
-        self.parent = parent
+        super().__init__(buffer, parent, self.size)
+        # self.parent = parent
 
-        # struct_MORE_0C = struct.Struct(">LLLLHxxL")
-        # (int_fl_bla,
-        #  int_fl_list,
-        #  int_li_poi,
-        #  int_bla_00,
-        #  id,
-        #  unkn
-        #  ) = struct_MORE_0C.unpack(buffer)
-        # self.fl_chidx_next_level = FAR_LIST(struct_2UINT.pack(int_fl_bla, int_fl_list), parent)
+        # struct_MORE_0C = struct.Struct(">LLLLHHL")
+        (int_fl_bla,
+         int_fl_list,
+         int_li_poi,    # 8:  LIST     pl_category_POI; // inblock list of POI categories country/city
+         int_bla_00,    # 12: BL_ADDR  block_type_00;
+         id,
+         unk_align,
+         int_li_poicat_last      # 20: v30: LIST li_poicat
+         ) = struct_MORE_0C.unpack(buffer)
+        self.fl_chidx_next_level = FAR_LIST(struct_2UINT.pack(int_fl_bla, int_fl_list), parent.vdo)
+        self.li_poicat = LIST(struct_UINT.pack(int_li_poi))
+        self.id = id
+        self.bladr_00 = BLADDR(struct_UINT.pack(int_bla_00), parent.vdo)     # bladdr size
+        self.li_poicat_last = LIST(struct_UINT.pack(int_li_poicat_last))
 
-        # 8:  LIST     pl_category_POI; // inblock list of POI categories country/city
-        self.li_poicat = LIST(self._raw[8:12])                      # 8 + LIST.size
-        # 12: BL_ADDR  block_type_00; // unknown data type
-        self.bladr_00 = BLADDR(self._raw[12:16])     # bladdr size
-        unkn = struct_UINT.unpack(self._raw[20:24])[0]
-        if unkn:
-            raise ValueError(f"unkn {unkn} is not zero")
+        if unk_align:        # dbver30 001EC310 000C 00 00 [0C:CITY] 0x64f80002
+            # '0025 CC08 2394 0002   60B0 0001 01A3 5802    02780000 64F80002'
+            raise ValueError(f"unk_align {unk_align} is not zero")
         pass
+        """
+        dbver30 001EC310 0025CC0823940002  60B00001 01A35802   02780000 64F80002'
+        0025CC0823940002  fl_chidx_next_level
+        60B00001 li_poicat
+        01A35802 bladr_00
+        0278 0000  id align?
+        64F80002 li_fl_poicat_idx_0x11
+        """
 
     def get_chidx(self) -> FAR_LIST | None:
         """
         0: +QWORD   idx_ch_cityes - FAR_PTR
         """
+        if self.fl_chidx_next_level.bladdr.isZero:
+            return None
+        return self.fl_chidx_next_level
         return FAR_LIST(self._raw[:FAR_LIST.size], self.parent.vdo)
     
         pass
@@ -129,13 +144,13 @@ if __name__ == '__main__':
 
     # check all brifs
     all_brifs = []
-    offset = c_block.li_brif.ptr
-    for _ in range(c_block.li_brif.cnt):
+    offset = c_block.lis0_brif.ptr
+    for _ in range(c_block.lis0_brif.cnt):
         brif = c_block.read_brif(offset)
         all_brifs.append(brif)
         offset += BRIF_0x0C.size
 
-    all_brifs = [x for x in c_block.iter_brifs(c_block.li_brif)]
+    all_brifs = [x for x in c_block.iter_brifs(c_block.lis0_brif)]
     print(all_brifs[0].bitemask)
     for item in all_brifs:
         print(f"{item.name} : {item.location} : {item.bitemask}")

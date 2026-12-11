@@ -16,7 +16,7 @@ d) 0x0f -> 0x0e -> 0x10 poi streets?
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Iterator
+from typing import TYPE_CHECKING        # , Iterator
 # from typing import TYPE_CHECKING, Union, Any, Optional, Iterator
 
 if TYPE_CHECKING:       # pragma: no cover
@@ -71,7 +71,7 @@ class block_0x10(ADDRESS):
 
     def _make_brif(self, buffer: bytearray) -> BRIF_0x10:
         """Фабричный метод: создаёт BRIF_0xC из буфера."""
-        return BRIF_0x10(buffer)
+        return BRIF_0x10(buffer, self)
 
     def _make_info(self, ptr_brif: int) -> MORE_INFO_POI_DETAILS:
         """Фабричный метод: создаёт MORE_INFO_0x0C из буфера."""
@@ -115,21 +115,23 @@ class block_0x10(ADDRESS):
 
     # -------------------------------------------------------
 
-    def get_all_brifs(self) -> Iterator[BRIF_0x10]:
-        """
-        0x00   2   NAME_PTR
-        0x02   1    is_alias flag (0/1)
-        0x03   1    en_CARINET_LANGUAGE.value
-        0x04   2   LOCALITY_PTR  or 0; shown after the post-town initial ("S.-LOCALITY")
-        0x06   2   DETAIL_PTR    byte offset of an S1 record
-        """
-        ptr = self.lis0_brif.ptr
-        for _ in range(self.lis0_brif.cnt):
-            brif = BRIF_0x10(self._raw[ptr: ptr + BRIF_0x10.size])
-            brif.name = self.read_str(brif._pstr_name)
-            brif.location = self.read_str(brif._pstr_location)
-            ptr += BRIF_0x10.size
-            yield brif
+    # def get_all_brifs(self) -> Iterator[BRIF_0x10]:
+        # """
+        # 0x00   2   NAME_PTR
+        # 0x02   1    is_alias flag (0/1)
+        # 0x03   1    en_CARINET_LANGUAGE.value
+        # 0x04   2   LOCALITY_PTR  or 0; shown after the post-town initial ("S.-LOCALITY")
+        # 0x06   2   DETAIL_PTR    byte offset of an S1 record
+        # """
+        # # ptr = self.lis0_brif.ptr
+        # for brif in self.iter_brifs(self.lis0_brif):
+        #     yield brif
+        # in range(self.lis0_brif.cnt):
+        #     brif = BRIF_0x10(self._raw[ptr: ptr + BRIF_0x10.size], self)
+        #     brif.name = self.read_str(brif._pstr_name)
+        #     brif.location = self.read_str(brif._pstr_location)
+        #     ptr += BRIF_0x10.size
+        #     yield brif
 
 
 class BRIF_0x10(BRIF_ADDR):
@@ -143,8 +145,8 @@ class BRIF_0x10(BRIF_ADDR):
     """
     __slots__ = ()
         
-    def __init__(self, buffer: bytearray) -> None:
-        super().__init__(buffer)
+    def __init__(self, buffer: bytearray, parent) -> None:
+        super().__init__(buffer, parent)
 
 
 class MORE_INFO_POI_DETAILS(MORE_INFO):
@@ -215,6 +217,9 @@ if __name__ == '__main__':
 
     bla = vdo.get_bladdr(0x76bb08)
     blo: block_0x10 = vdo.get_block(bla)
+
+    for br in blo.get_all_brifs():
+        print(br)
 
     brifs: BRIF_0x10 = [brif for brif in blo.get_all_brifs()]
 

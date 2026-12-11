@@ -67,6 +67,8 @@ RAM cells (move.w $2(a1), (a0, d0.l * 2)) with values from the disc for all entr
 Used extensively (over 100 occurrences) across rpmod for element stride calculation, division
 to count records (divs.l -$7ebe(a6), d1), and parcel traversal. Entries with ID > 0x42 are ignored by rpmod.
 """
+from __future__ import annotations  # Обязательно на самой первой строчке файла
+
 # noqa: E501
 
 from QGIS_VDO.vdo.enums import BlockType

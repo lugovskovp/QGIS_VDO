@@ -1,8 +1,8 @@
 """
 # noqa:
 POI индекс геопокрытия
-from scale1
-
+from 0x07 scale1
+block_0x07 scales[1] -> block_0x06 -> block_0x10
 """
 
 from typing import TYPE_CHECKING, Iterator

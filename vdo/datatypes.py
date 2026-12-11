@@ -433,12 +433,16 @@ class VDO_FILE:
         Returns:
             res :dict {'ch' : (int_bladr, ch, is_out, int_list)}
         """
+        if self.is_empty:
+            return {}
         # решаю проблему - сущесвование lzw-packed chidx блоков
         NEAR_OFFSET_PACKED_FLAG = 6
         is_packed = self.read(fl.bladdr.offset + NEAR_OFFSET_PACKED_FLAG, 1) != b'\x00'
         if is_packed:
             #
             block_chidx = self.get_block(fl.bladdr)
+            if block_chidx is None:     # pragma: no cov  (tests)
+                return {}
             results = block_chidx.get_ch_idxs(fl.list)
             return results
         # а если незапакован - то прямое чтение без создания блока

@@ -8,7 +8,7 @@ from __future__ import annotations  # Обязательно на самой п�
 from typing import Generator    # Iterator, TypeVar
 
 from QGIS_VDO.vdo.block_base import block_base
-from QGIS_VDO.vdo.datatypes import BYTESTRUCT, BLADDR, LIST, FAR_LIST, OFFSET_TOC   # VDO_FILE,
+from QGIS_VDO.vdo.datatypes import BYTESTRUCT, BLADDR, LIST, OFFSET_TOC   # VDO_FILE, FAR_LIST,
 # from QGIS_VDO.vdo.geotypes import POI_CATEGORY
 from QGIS_VDO.vdo.enums import en_CARINET_LANGUAGE      # , en_POI_CAT, en_TeleAtlasRegion
 from QGIS_VDO.vdo.consts import struct_ADDR_BRIF
@@ -31,23 +31,9 @@ class ADDRESS(block_base):
         self.lis0_brif = self.read_list(OFFSET_TOC)
         self.lis1_more = self.read_list(OFFSET_S1)
 
-    def _make_info(self, ptr: int) -> MORE_INFO:
-        """Фабричный метод: создаёт MORE_INFO из буфера. Переопределяется в потомках."""
-        buffer = self.read(ptr, MORE_INFO.size)
-        return MORE_INFO(buffer, self)
-
-    def get_chidx_nexlev(self, brif: BRIF_ADDR) -> FAR_LIST:
-        """
-        """
-        info = self._make_info(brif.ptr_info)
-        ch_idx = info.get_chidx()
-        return ch_idx
-
-    # brif <<
-
     def _make_brif(self, buffer: bytearray) -> BRIF_ADDR:
         """Фабричный метод: создаёт BRIF из буфера. Переопределяется в потомках."""
-        return BRIF_ADDR(buffer)
+        return BRIF_ADDR(buffer, self)
 
     def read_brif(self, ptr: int) -> BRIF_ADDR:
         """ return one BRIF from near offset ptr"""
@@ -73,20 +59,25 @@ class ADDRESS(block_base):
             yield self.read_brif(offset)
             offset += BRIF_ADDR.size
 
-    # brif >>
+    def read_item(self, brif: BRIF_ADDR):
+        """
+        По BRIF отдает один полностью заполненный объект.
+        должен быть реализован в потомке
+        """
+        return None
 
-    # def read_poi_categories(self, li_poicat: LIST) -> list[POI_CATEGORY] | None:
-    #     """
-    #     """
-    #     if li_poicat is None:
-    #         return None
-    #     result = []
-    #     offset = li_poicat.ptr
-    #     for _ in range(li_poicat.cnt):
-    #         poicat = POI_CATEGORY(self.read(offset, POI_CATEGORY.size * 2), self.vdo)
-    #         result.append(poicat)
-    #         offset += POI_CATEGORY.size
-    #     return result
+    #
+    def get_all_brifs(self) -> Generator[BRIF_ADDR]:
+        """
+        0x00   2   NAME_PTR
+        0x02   1    is_alias flag (0/1)
+        0x03   1    en_CARINET_LANGUAGE.value
+        0x04   2   LOCALITY_PTR  or 0; shown after the post-town initial ("S.-LOCALITY")
+        0x06   2   DETAIL_PTR    byte offset of an S1 record
+        """
+        # ptr = self.lis0_brif.ptr
+        for brif in self.iter_brifs(self.lis0_brif):
+            yield brif
 
 
 class MORE_INFO(BYTESTRUCT):
@@ -99,13 +90,6 @@ class MORE_INFO(BYTESTRUCT):
     def __init__(self, buffer, parent, size=None):
         super().__init__(buffer, size)
         self.parent = parent
-
-    def get_chidx(self) -> FAR_LIST | None:
-        """"""
-        return None
-        if self.parent_p_ch_idx < 0 or self.parent is None:
-            return None
-        return FAR_LIST(self._raw[self.parent_p_ch_idx:FAR_LIST.size], self.parent.vdo)
 
 
 class BRIF_ADDR(BYTESTRUCT):
@@ -130,13 +114,15 @@ class BRIF_ADDR(BYTESTRUCT):
         'ptr_info',
         'name',
         'location',
+        "parent"
     )
     size: int = struct_ADDR_BRIF.size       # 8
 
-    def __init__(self, buffer: bytearray) -> None:
+    def __init__(self, buffer: bytearray, parent) -> None:
         super().__init__(buffer, struct_ADDR_BRIF.size)       # 8 - self.bytescnt
         (self._pstr_name, self.bitemask, int_en_lang, self._pstr_location, self.ptr_info) = \
             struct_ADDR_BRIF.unpack_from(self._raw)
+        self.parent = parent
         self.en_lang = en_CARINET_LANGUAGE(int_en_lang)
         self.name = ""          # need fill in child
         self.location = ""      # need fill in child
@@ -185,3 +171,16 @@ class BRIF_ADDR(BYTESTRUCT):
         except ValueError:          # Exception as e:
             raise ValueError(f"Value: {self.en_lang} <<< not found in CARINET_LANGUAGE")
         return lang
+
+
+class ITEM_ADDR(BRIF_ADDR):
+    """
+    """
+    __slots__ = ()
+    size = 0
+
+    def __init__(self, buffer, size=None):
+        if isinstance(buffer, bytes):
+            super().__init__(buffer, size)
+        elif isinstance(buffer, BRIF_ADDR):
+            super().__init__(buffer._raw, size)

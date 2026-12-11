@@ -33,8 +33,9 @@ else:
     # Запасной вариант для рантайма, чтобы не было NameError
     ReadableBuffer = bytes
 
-from QGIS_VDO.vdo.datatypes import BYTESTRUCT, FAR_LIST, VDO_FILE, LIST, struct_LIST
+from QGIS_VDO.vdo.datatypes import BYTESTRUCT, FAR_LIST, LIST, struct_LIST      # VDO_FILE,
 from QGIS_VDO.vdo.datatypes import DOUBLE_BYTES_CNT
+
 from QGIS_VDO.vdo.consts import struct_2UINT, MOST_SIGNIFICANT_BIT
 from QGIS_VDO.vdo.enums import en_GEO_CATEGORY, en_DRAW_TYPE, en_CARINET_LANGUAGE, en_POI_CAT  # noqa
 
@@ -558,34 +559,49 @@ class POI_CATEGORY(BYTESTRUCT):
     """
     
     # Жестко резервируем память под все атрибуты экземпляра. __dict__ удален.
-    __slots__ = ('fl_POIs', 'poi_type', 'li_addinfo')
+    __slots__ = ('vdo', 'fl_0x11_chidx_POIs', 'poi_type', 'li_addinfo', '_chidx_POIs')
     
     size: int = 12  # 3 * DWORD = 12 байт
 
-    def __init__(self, buffer: ReadableBuffer, parent_vdo: VDO_FILE) -> None:
-        mem_buf = memoryview(buffer)
+    def __init__(self, ptr, parent_block) -> None:      # parent_block: block_base
+        mem_buf = memoryview(parent_block.read(ptr, self.size * 2))
         # Передаем буфер в родительский BYTESTRUCT (срез до 12*2 байт через self.size)
         super().__init__(mem_buf[:self.size * 2])
+        self.vdo = parent_block.vdo
         # Оптимизация: берем zero-copy срез напрямую из сохраненного self._raw
-        self.fl_POIs = FAR_LIST(self._raw[0:FAR_LIST.size], parent_vdo)
-        # Извлекаем тип категории (unsigned short по смещению 8)
+        self.fl_0x11_chidx_POIs = FAR_LIST(self._raw[0:FAR_LIST.size], parent_block.vdo)
+        # 8:  тип категории
         self.poi_type = en_POI_CAT(self.ushort(8))
-        # Извлекаем указатель на строковые данные (unsigned short по смещению 10)
+        # 10: указатель на строковые(?) данные
         p_addinfo = self.ushort(10)
         # size addinfo = 12 - empiric: bladdr, list, unk word
         cnt_addinfo = int((self.ushort(22) - p_addinfo) / 12)
         # int_li_addinfo = (p_addinfo << 16) + cnt_addinfo
         self.li_addinfo = LIST(struct_LIST.pack(p_addinfo, cnt_addinfo))
-        # оставляю только один addinfo
+        # оставляю только один POI_CATEGORY
         self._raw = self._raw[:self.size]
+        # прочитать chidxses from 0x11      UPD: not need. Пока не затребуются конкретные точки.
+        # self.chidx_POIs = parent_block.vdo.get_ch_idxs(self.fl_0x11_chidx_POIs)
+        self._chidx_POIs = None
 
     def __repr__(self) -> str:
         ''' View while debug value '''
-        return f"{self.poi_type.name} [{self.fl_POIs.hex}] -> {self.li_addinfo}"
+        chars = ",".join(list(self.chidx_POIs))
+        return f"{self.poi_type.name}:{len(self.chidx_POIs)} [{chars}]"
 
     def __str__(self) -> str:
         return self.__repr__()
 
+    @property
+    def chidx_POIs(self) -> dict:
+        """
+        Read chidxes по требованию
+        """
+        if self._chidx_POIs is None:
+            self._chidx_POIs = self.vdo.get_ch_idxs(self.fl_0x11_chidx_POIs)
+            if self._chidx_POIs is None:    # pragma: no cover (tests)
+                self._chidx_POIs = {}
+        return self._chidx_POIs
 
 # class POI_BRIF(BYTESTRUCT):  same as BRIF_ADDR
 #     """

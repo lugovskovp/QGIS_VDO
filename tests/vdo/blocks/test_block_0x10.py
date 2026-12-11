@@ -237,7 +237,7 @@ def test_get_poi_has_coord(block_10_fixture):
 
 def test_poi_slots():
     """6.1 POI имеет __slots__"""
-    brif = BRIF_ADDR(bytes(8))
+    brif = BRIF_ADDR(bytes(8), VDO_FILE())
     poi = POI(brif)
     assert not hasattr(poi, '__dict__')
     expected = {'brand', 'id', 'raw_road', 'coord', 'postcode', 'phone',
@@ -248,7 +248,7 @@ def test_poi_slots():
 
 def test_poi_initial_values():
     """6.2 POI инициализируется с пустыми значениями"""
-    brif = BRIF_ADDR(bytes(8))
+    brif = BRIF_ADDR(bytes(8), VDO_FILE())
     poi = POI(brif)
     assert poi.brand == ''
     assert poi.postcode == ''

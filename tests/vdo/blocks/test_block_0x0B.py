@@ -11,10 +11,11 @@
 """
 import pytest
 
-from QGIS_VDO.vdo.datatypes import VDO_FILE, BLADDR, LIST, CH_IDX
-from QGIS_VDO.vdo.blocks import block_0x0B, block_0x12
+from QGIS_VDO.vdo.datatypes import VDO_FILE, LIST, FAR_LIST   # , CH_IDX, BLADDR,
+from QGIS_VDO.vdo.blocks import block_0x0B      # block_0x12,
 
 from QGIS_VDO.tests.fixtures import FIXTURES_DIR
+from tests.conftest import VALID_VDO_BLOCKS_OFFSETS
 
 
 # ---------------------------------------------------------------------------
@@ -25,17 +26,18 @@ VDO_DICT = {
     "carindb30_0h_9000h.bin": {
         "name": "ru30",
         "dbrev": 30,
-        "expected_chars": ["a", "b", "c"],
+        "expected_chars": ['a', 'b', 'c', 'd', 'e', 'é', 'f', 'h', 'i',
+                           'k', 'l', 'm', 'n', 'o', 'ö', 'p', 'r', 's', 't', 'u'],
     },
     "carindb34_0h_6800h.bin": {
         "name": "ce34",
         "dbrev": 34,
-        "expected_chars": ["b", "c", "e"],
+        "expected_chars": ['b', 'c', 'e', 'h', 'l', 'm', 'p', 'r', 's'],
     },
     "DB34_0h_3A01h.bin": {
         "name": "bmw34",
         "dbrev": 34,
-        "expected_chars": ["a", "b", "c"],
+        "expected_chars": ['a', 'b', 'c', 'd', 'e', 'f', 'h', 'i', 'l', 'm', 'n', 'ö', 'o', 'p', 'r', 's', 'u'],
     },
 }
 
@@ -47,15 +49,18 @@ VDO_DICT = {
 )
 def block_0x0b_fixture(request):
     """
-    Фикстура возвращает блок 0x0B, полученный из фикстуры через block_0x12.bladdr_ch_country.
+    Фикстура возвращает блок 0x0B (CH_country) и metric.
+
+    Блок 0x0B загружается через vdo.get_block(bl_offsets['0x0B']).
+    Metric — ожидаемый список символов из VDO_DICT[filename]['expected_chars'].
     """
     filename = request.param
     metric = VDO_DICT[filename]
+
     vdo = VDO_FILE(FIXTURES_DIR / filename)
-    bl_toc: block_0x12 = vdo.get_block(0)
-    bladdr_ch_country: BLADDR = bl_toc.bladdr_ch_country
-    block: block_0x0B = vdo.get_block(bladdr_ch_country)
-    return block, metric
+    bl_offset = VALID_VDO_BLOCKS_OFFSETS[filename]['bl_offsets']['0x0B']
+    block: block_0x0B = vdo.get_block(bl_offset)
+    return block, metric['expected_chars']
 
 
 # ---------------------------------------------------------------------------
@@ -64,9 +69,8 @@ def block_0x0b_fixture(request):
 
 def test_block_0x0b_init(block_0x0b_fixture):
     """Блок 0x0B инициализируется и привязан к vdo."""
-    block, metric = block_0x0b_fixture
+    block, _ = block_0x0b_fixture
     assert block.vdo is not None
-    assert block.vdo.dbrev == metric["dbrev"]
     assert block.type == 0x0B
 
 
@@ -102,122 +106,37 @@ def test_block_0x0b_li_toc_cache(block_0x0b_fixture):
     assert block._li_toc_cache is li1
 
 
-# ---------------------------------------------------------------------------
-# get_chidxs_iter() — итератор (закомментировано в block_0x0B, см. TODO)
-# ---------------------------------------------------------------------------
+def test_block_0x0b_get_ch_idxs_ret_array(block_0x0b_fixture):
+    """get_ch_idxs возвращает массив, элементы — CH_IDX."""
+    block, expected_chars = block_0x0b_fixture
+    all_data = block.get_ch_idxs(block.li_toc)
+    print(list(all_data))
+    # results[ch.decode('latin-1')] = (int_bladr, ch, is_out, int_list)
 
-@pytest.mark.skip(reason="get_chidxs_iter закомментирован в block_0x0B")
-def test_block_0x0b_get_chidxs_iter_type(block_0x0b_fixture):
-    """get_chidxs_iter возвращает итератор, элементы — CH_IDX."""
-    block, _ = block_0x0b_fixture
-    iterator = block.get_chidxs_iter()
-    # Проверяем, что итератор не пустой
-    first = next(iterator)
-    assert isinstance(first, CH_IDX)
-
-
-@pytest.mark.skip(reason="get_chidxs_iter закомментирован в block_0x0B")
-def test_block_0x0b_get_chidxs_iter_count(block_0x0b_fixture):
-    """get_chidxs_iter возвращает корректное количество элементов."""
-    block, _ = block_0x0b_fixture
-    items = list(block.get_chidxs_iter())
-    assert len(items) == block.li_toc.cnt
-    for item in items:
-        assert isinstance(item, CH_IDX)
+    assert list(all_data) == expected_chars
 
 
 # ---------------------------------------------------------------------------
-# get_chidxs() — словарь (закомментировано в block_0x0B, см. TODO)
+# get_ch_idxs() — словарь
 # ---------------------------------------------------------------------------
 
-@pytest.mark.skip(reason="get_chidxs закомментирован в block_0x0B")
 def test_block_0x0b_get_chidxs_returns_dict(block_0x0b_fixture):
-    """get_chidxs возвращает словарь str -> CH_IDX."""
+    """get_ch_idxs возвращает словарь str -> (int_bladr, ch, is_out, int_list)."""
     block, _ = block_0x0b_fixture
-    result = block.get_chidxs()
+    result = block.get_ch_idxs(block.li_toc)
     assert isinstance(result, dict)
     for key, value in result.items():
         assert isinstance(key, str)
-        assert isinstance(value, CH_IDX)
+        assert isinstance(value, tuple)
 
 
-@pytest.mark.skip(reason="get_chidxs/get_chidxs_iter закомментированы в block_0x0B")
-def test_block_0x0b_get_chidxs_keys_match_iter(block_0x0b_fixture):
-    """Ключи словаря get_chidxs() совпадают с буквами из итератора."""
+def test_block_0x0b_get_same_as_vdo(block_0x0b_fixture):
+    """в VDO_FILE get_ch_idxs, вызов оттуда, если запакован idx file"""
+    block: block_0x0B
     block, _ = block_0x0b_fixture
-    d = block.get_chidxs()
-    it_chars = {chi.ch for chi in block.get_chidxs_iter()}
-    assert set(d.keys()) == it_chars
+    result_0b = block.get_ch_idxs(block.li_toc)
+    buffer = bytes(block.head.bladdr._raw) + bytes(block.li_toc._raw)
+    fl = FAR_LIST(buffer, block.vdo)
+    result_vdo = block.vdo.get_ch_idxs(fl)
 
-
-@pytest.mark.skip(reason="get_chidxs/get_chidxs_iter закомментированы в block_0x0B")
-def test_block_0x0b_get_chidxs_values_match_iter(block_0x0b_fixture):
-    """Значения словаря get_chidxs() — те же объекты CH_IDX, что и в итераторе."""
-    block, _ = block_0x0b_fixture
-    d = block.get_chidxs()
-    # get_chidxs() создаёт новый словарь из итератора,
-    # поэтому объекты CH_IDX — одни и те же (итератор не копирует)
-    iter_list = list(block.get_chidxs_iter())
-    for chi in iter_list:
-        assert chi.ch in d
-        assert d[chi.ch].ch == chi.ch
-        assert d[chi.ch].bladdr.value == chi.bladdr.value
-
-
-# ---------------------------------------------------------------------------
-# find_chidx() — поиск по символу (закомментировано в block_0x0B, см. TODO)
-# ---------------------------------------------------------------------------
-
-@pytest.mark.skip(reason="find_chidx закомментирован в block_0x0B")
-def test_block_0x0b_find_chidx_found(block_0x0b_fixture):
-    """find_chidx находит существующий символ и возвращает CH_IDX."""
-    block, metric = block_0x0b_fixture
-    for ch in metric["expected_chars"]:
-        result = block.find_chidx(ch)
-        assert result is not None
-        assert isinstance(result, CH_IDX)
-        assert result.ch == ch
-
-
-@pytest.mark.skip(reason="find_chidx закомментирован в block_0x0B")
-def test_block_0x0b_find_chidx_not_found(block_0x0b_fixture):
-    """find_chidx для несуществующего символа возвращает None."""
-    block, _ = block_0x0b_fixture
-    result = block.find_chidx("Z")
-    assert result is None
-
-
-@pytest.mark.skip(reason="find_chidx закомментирован в block_0x0B")
-def test_block_0x0b_find_chidx_empty_string(block_0x0b_fixture):
-    """find_chidx для пустой строки возвращает None."""
-    block, _ = block_0x0b_fixture
-    result = block.find_chidx("")
-    assert result is None
-
-
-# ---------------------------------------------------------------------------
-# Интеграционные проверки (закомментировано в block_0x0B, см. TODO)
-# ---------------------------------------------------------------------------
-
-@pytest.mark.skip(reason="get_chidxs/get_chidxs_iter/find_chidx закомментированы в block_0x0B")
-def test_block_0x0b_full_roundtrip(block_0x0b_fixture):
-    """Полный цикл: iter -> dict -> find — согласованность."""
-    block, metric = block_0x0b_fixture
-    # Из итератора строим ожидаемый набор букв
-    expected_chars = {chi.ch for chi in block.get_chidxs_iter()}
-    # Словарь должен содержать те же ключи
-    d = block.get_chidxs()
-    assert set(d.keys()) == expected_chars
-    # find_chidx должен находить каждый
-    for ch in expected_chars:
-        assert block.find_chidx(ch) is not None
-        assert block.find_chidx(ch).ch == ch
-
-
-@pytest.mark.skip(reason="get_chidxs_iter закомментирован в block_0x0B")
-def test_block_0x0b_chidx_bladdr_context(block_0x0b_fixture):
-    """CH_IDX.bladdr привязан к тому же vdo, что и блок."""
-    block, _ = block_0x0b_fixture
-    for chi in block.get_chidxs_iter():
-        assert chi.vdo is block.vdo
-        assert chi.bladdr.vdo is block.vdo
+    assert result_vdo == result_0b

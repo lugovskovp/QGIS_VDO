@@ -19,6 +19,8 @@ class block_0x0D(block_0x0B):
     """
     CH_city type 0x0d  # буквы городов idxs
     """
+    __slots__ = ()
+
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
 

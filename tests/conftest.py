@@ -56,6 +56,37 @@ VALID_FILES = [
     "DB34_0h_3A01h.bin"
 ]
 
+# offsets реально существующих блоков в фикстурах
+VALID_VDO_BLOCKS_OFFSETS = {
+    'carindb34_0h_6800h.bin' : {
+        'bl_offsets': {
+            '0x13': 0x800,
+            '0x07': 0x1000,
+            '0x0B': 0x1800,
+            '0x0A': 0x2000,
+            '0x0D': 0x2800
+        },
+    },
+    'carindb30_0h_9000h.bin': {
+        'bl_offsets': {
+            '0x13': 0x800,
+            '0x07': 0x1000,
+            '0x0B': 0x1800,
+            '0x0A': 0x2000,
+            '0x0D': 0x3000
+        },
+    },
+    'DB34_0h_3A01h.bin' : {
+        'bl_offsets': {
+            '0x13': 0x400,
+            '0x07': 0x600,
+            '0x0B': 0xE00,
+            '0x0A': 0x1000,
+            '0x0D': 0x1600
+        },
+    }
+}
+
 
 @pytest.fixture(
     scope="function",

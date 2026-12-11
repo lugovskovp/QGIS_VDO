@@ -33,7 +33,7 @@ class ADDRESS(block_base):
 
     def _make_brif(self, buffer: bytearray) -> BRIF_ADDR:
         """Фабричный метод: создаёт BRIF из буфера. Переопределяется в потомках."""
-        return BRIF_ADDR(buffer, self)
+        return BRIF_ADDR(buffer, self)      # pragma: no cov   должен быть реализован в потомке
 
     def read_brif(self, ptr: int) -> BRIF_ADDR:
         """ return one BRIF from near offset ptr"""
@@ -64,7 +64,7 @@ class ADDRESS(block_base):
         По BRIF отдает один полностью заполненный объект.
         должен быть реализован в потомке
         """
-        return None
+        return None                     # pragma: no cov   должен быть реализован в потомке
 
     #
     def get_all_brifs(self) -> Generator[BRIF_ADDR]:
@@ -168,19 +168,18 @@ class BRIF_ADDR(BYTESTRUCT):
         try:
             # lang = en_CARINET_LANGUAGE(self.en_lang).name
             lang = self.en_lang.name
-        except ValueError:          # Exception as e:
+        except ValueError:          # pragma: no cov     Exception as e:
             raise ValueError(f"Value: {self.en_lang} <<< not found in CARINET_LANGUAGE")
         return lang
 
+# class ITEM_ADDR(BRIF_ADDR):
+#     """
+#     """
+#     __slots__ = ()
+#     size = 0
 
-class ITEM_ADDR(BRIF_ADDR):
-    """
-    """
-    __slots__ = ()
-    size = 0
-
-    def __init__(self, buffer, size=None):
-        if isinstance(buffer, bytes):
-            super().__init__(buffer, size)
-        elif isinstance(buffer, BRIF_ADDR):
-            super().__init__(buffer._raw, size)
+#     def __init__(self, buffer, size=None):
+#         if isinstance(buffer, bytes):
+#             super().__init__(buffer, size)
+#         elif isinstance(buffer, BRIF_ADDR):
+#             super().__init__(buffer._raw, size)

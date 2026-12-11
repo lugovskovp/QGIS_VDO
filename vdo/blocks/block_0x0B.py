@@ -52,6 +52,7 @@ class block_0x0B(block_base):
     def get_ch_idxs(self, li: LIST) -> dict:
         """
         Словарь ch_idx из (0x0b, 0x0d, 0x0f, 0x11) файлов
+        !!! та же функция - в VDO_FILE, вызов оттуда, если запакован idx file
         Args:
             li.ptr :int - относительный адрес
             li.cnt :int - количество элементов

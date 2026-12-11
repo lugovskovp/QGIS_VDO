@@ -19,8 +19,10 @@ class block_0x11(block_0x0B):
     """
     CH_road type 0x11  # буквы адресов (?) idxs
     """
+    __slots__ = ()
+
     def __init__(self, bl_addr: BLADDR) -> None:
-        super().__init__(bl_addr)
+        super().__init__(bl_addr)       # pragma: no cover (block absolytly as tested 0x0D)
 
 
 # -------------------------------------------------------------------------

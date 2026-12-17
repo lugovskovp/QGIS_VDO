@@ -78,8 +78,8 @@ class BRIF_0x0A(BRIF_ADDR):
     """
     __slots__ = ()
     
-    def __init__(self, buffer: bytearray, parent) -> None:
-        super().__init__(buffer, parent)
+    def __init__(self, buffer: bytearray, parent_block) -> None:
+        super().__init__(buffer, parent_block)
         pass
 
 

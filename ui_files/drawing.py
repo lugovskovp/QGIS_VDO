@@ -573,12 +573,13 @@ def _DrawPacketAreas(areas_packet: list, layer: QgsVectorLayer) -> None:
         print(f"Не удалось импортировать пакет из {len(features_to_add)} объектов.")
 
 
-def getLayer(parentGroup: QgsLayerTreeGroup, layerName: str) -> QgsVectorLayer:   # noqa too complex
+def getLayer(parentGroup: QgsLayerTreeGroup, layerName: str, suffixName: str ='') -> QgsVectorLayer:   # noqa too complex
     """
     Возвращает или создаёт QgsVectorLayer.
     Args:
         parentGroup  :QgsLayerTreeGroup: в какой группе искать/создавать слой
         layerName: str имя слоя, константное название
+        suffixName: str суффикс, добавляемый к layerName
     Returns:
         layer: QgsVectorLayer
     """
@@ -590,7 +591,7 @@ def getLayer(parentGroup: QgsLayerTreeGroup, layerName: str) -> QgsVectorLayer: 
             if child.layer() is None:
                 parentGroup.removeChildNode(child)
 
-    if layer := _findLayer_in_Group(parentGroup, layerName):
+    if layer := _findLayer_in_Group(parentGroup, layerName + suffixName):
         return layer
 
     # Поиск наименования слоя в наборе свойств слоёв
@@ -602,9 +603,9 @@ def getLayer(parentGroup: QgsLayerTreeGroup, layerName: str) -> QgsVectorLayer: 
     # Создаём новый слой в памяти
     geometry = target.get('geometry')
     uri = f"{geometry}?crs={getCrsProjection().authid()}&index=yes"
-    layer = QgsVectorLayer(uri, layerName, "memory")
+    layer = QgsVectorLayer(uri, layerName + suffixName, "memory")
     if not layer.isValid():
-        raise ValueError(f"Не удалось инициализировать слой: {layerName}")
+        raise ValueError(f"Не удалось инициализировать слой: {layerName + suffixName}")
 
     # Добавляем атрибутивные поля
     attrs = []

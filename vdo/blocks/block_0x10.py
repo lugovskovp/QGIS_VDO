@@ -86,6 +86,18 @@ class block_0x10(ADDRESS):
         moreinfo = MORE_INFO_POI_DETAILS(self.read(ptr_more_info, mi_size), self)
         return moreinfo
 
+    def read_pois(self, li: LIST) -> list[POI]:
+        """
+        li - ptr на первый brif и cnt
+        """
+        res = []
+        ptr = li.ptr
+        for _ in range(li.cnt):
+            poi = self.read_poi(ptr)
+            res.append(poi)
+            ptr += BRIF_ADDR.size
+        return res
+
     def read_poi(self, ptr_brif: int) -> POI:
         """
         Возвращает полную информацию POI по ptr на BRIF_INFO

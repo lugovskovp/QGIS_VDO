@@ -41,10 +41,6 @@ class ADDRESS(block_base):
         brif.name = self.read_str(brif._pstr_name)
         if brif._pstr_location:
             brif.location = self.read_str(brif._pstr_location)
-        # bitemask & 16 — составное название, инвертировать: первое слово → в конец
-        if brif.is_shifted_name:        # bitemask & 16:
-            parts = brif.name.split()
-            brif.name = " ".join(parts[1:] + [parts[0]])
         return brif
 
     def iter_brifs(self, li: LIST) -> Generator[BRIF_ADDR, None, None]:
@@ -142,21 +138,32 @@ class BRIF_ADDR(BYTESTRUCT):
         -     : разрез ставится после первого «служебного» токена — артикля, Saint/Sint,
         -      частицы sous/sur/in/à/aan/op, прилагательных haut/bas, притяжательных mon/ma
         """
+    @property
+    def name_geographic(self) -> str:
+        """
+        Recover name by bitmask - words in more right order
+        """
+        if not self.is_shifted_name:        # bitemask & 16 == 0
+            return self.name
+        # bitemask & 16 — составное название, инвертировать: первое слово → в конец
+        # if self.is_shifted_name:        # bitemask & 16:
+        parts = self.name.split()
+        return " ".join(parts[1:] + [parts[0]])
 
     @property
     def is_non_askii_alias(self) -> bool:
         """ Is brif alias (oesterreich is alias for österreich) """
-        return self.bitemask & 1
+        return self.bitemask & 1 != 0
 
     @property
     def is_another_lang_synonim(self) -> bool:
         """ 2 — вариант названия в другом официальном языке страны: """
-        return self.bitemask & 2
+        return self.bitemask & 2 != 0
 
     @property
     def is_shifted_name(self) -> bool:
         """ 16 — составное название, требующее ротации name"""
-        return self.bitemask & 16
+        return self.bitemask & 16 != 0
 
     def __repr__(self):
         repr = f"{self.name}:{self.location} [{self.native_lang}] {self.bitemask:02X}:{self.bitemask:08b}"

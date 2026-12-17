@@ -36,7 +36,7 @@ else:
 from QGIS_VDO.vdo.datatypes import BYTESTRUCT, FAR_LIST, LIST, struct_LIST      # VDO_FILE,
 from QGIS_VDO.vdo.datatypes import DOUBLE_BYTES_CNT
 
-from QGIS_VDO.vdo.consts import struct_2UINT, MOST_SIGNIFICANT_BIT
+from QGIS_VDO.vdo.consts import struct_2UINT, MOST_SIGNIFICANT_BIT, struct_0C_S5_BRANDS
 from QGIS_VDO.vdo.enums import en_GEO_CATEGORY, en_DRAW_TYPE, en_CARINET_LANGUAGE, en_POI_CAT  # noqa
 
 # use: (cat, draw, ptr, next_ptr) = struct_GEO_CATEGORY.unpack(buf)
@@ -554,12 +554,11 @@ class POI_CATEGORY(BYTESTRUCT):
     POI_CATEGORY 3*DWORD
     0     QWORD   POIs  FAR_LIST
     8     WORD    en_POI_CATEGORY - enum тип, категория POI
-    10    WORD    reference_addr_start  В 0x0a - УКАЗЫВАЕТ НА НАЧАЛО СТРОКОВЫХ ДАННЫХ '''
-        !!! Из следующего POI_CATEGORY берется reference_addr_start для расчета
+    10    WORD    brand_ptr_start !!! Из следующего POI_CATEGORY берется reference_addr_start для расчета
     """
     
     # Жестко резервируем память под все атрибуты экземпляра. __dict__ удален.
-    __slots__ = ('vdo', 'fl_0x11_chidx_POIs', 'poi_type', 'li_addinfo', '_chidx_POIs')
+    __slots__ = ('vdo', 'fl_0x11_chidx_POIs', 'poi_type', 'li_brands', '_chidx_POIs', 'brands')
     
     size: int = 12  # 3 * DWORD = 12 байт
 
@@ -573,16 +572,17 @@ class POI_CATEGORY(BYTESTRUCT):
         # 8:  тип категории
         self.poi_type = en_POI_CAT(self.ushort(8))
         # 10: указатель на строковые(?) данные
-        p_addinfo = self.ushort(10)
+        p_brands = self.ushort(10)
         # size addinfo = 12 - empiric: bladdr, list, unk word
-        cnt_addinfo = int((self.ushort(22) - p_addinfo) / 12)
-        # int_li_addinfo = (p_addinfo << 16) + cnt_addinfo
-        self.li_addinfo = LIST(struct_LIST.pack(p_addinfo, cnt_addinfo))
+        cnt_brands = int((self.ushort(22) - p_brands) / 12)
+        # int_li_brands = (p_brands << 16) + cnt_brands
+        self.li_brands = LIST(struct_LIST.pack(p_brands, cnt_brands))
         # оставляю только один POI_CATEGORY
         self._raw = self._raw[:self.size]
         # прочитать chidxses from 0x11      UPD: not need. Пока не затребуются конкретные точки.
         # self.chidx_POIs = parent_block.vdo.get_ch_idxs(self.fl_0x11_chidx_POIs)
         self._chidx_POIs = None
+        self.brands = []
 
     def __repr__(self) -> str:
         ''' View while debug value '''
@@ -603,43 +603,39 @@ class POI_CATEGORY(BYTESTRUCT):
                 self._chidx_POIs = {}
         return self._chidx_POIs
 
-# class POI_BRIF(BYTESTRUCT):  same as BRIF_ADDR
-#     """
-#     from block_0x10
-#     (c) fdemusso
-#     0x00   2   NAME_PTR
-#         ~0x02   2   TYPE          (2 in 94% of records on DB-REL 22, >99% on DB-REL 34)~
-#     0x02 - is 2 bytes: is_alias flag (0/1) and en_CARINET_LANGUAGE.value
-#     0x04   2   LOCALITY_PTR  or 0; shown after the post-town initial ("S.-LOCALITY")
-#     0x06   2   DETAIL_PTR    byte offset of an S1 record
-#     """
-#     __slots__ = ('_ptr_name', 'alias', 'en_Lang', '_ptr_locality',
-#                  '_ptr_more', 'name' , 'locality')
 
-#     size: int = 8
-
-#     def __init__(self, buffer: ReadableBuffer):
-#         super().__init__(buffer)
-#         (self._ptr_name, alias, en_Lang,
-#          self._ptr_locality, self._ptr_more) = struct_POI_BRIF.unpack_from(self._raw, 0)  # (">HBBHH
-#         self.en_Lang = en_CARINET_LANGUAGE(en_Lang)
-#         # TYPE field: 0=main name, 1=alias, 2=common (94% DB-REL 22, >99% DB-REL 34)
-#         # if alias in (0, 2):
-#         if alias in [0, 1, 2]:
-#             self.alias = alias
-#         else:
-#             raise NotImplementedError(f"Byte alias: {alias} is neither zero, not 1. \
-#                                       {struct_POI_BRIF.unpack_from(self._raw, 0)}")
-#         self.name = ''
-#         self.locality = ''  # Read city.." if self._ptr_city else ""
-        
-#     def __repr__(self):
-#         a = f' (alias: {self.alias})' if self.alias else ''
-#         s = f" [{self.locality}]" if self._ptr_locality else ''
-#         b = f"{self.name}{a}{s}: {self.en_Lang.name}"
-#         return b
-# POI_BRIF
+class POI_BRAND(BYTESTRUCT):
+    """
+    0     QWORD   POIs  FAR_LIST 0x11
+    8     WORD    pstr - inblock string brand name
+    10    WORD align
+    """
+    __slots__ = ('fl_0x11_chidx_POIs', 'name', 'chidx_POIs')
     
+    size: int = 12          # 3 * DWORD = 12 байт
+
+    def __init__(self, ptr: int, parent_block) -> None:      # parent_block: block_base
+        mem_buf = memoryview(parent_block.read(ptr, self.size))
+        # Передаем буфер в родительский BYTESTRUCT (срез до 12*2 байт через self.size)
+        super().__init__(mem_buf)
+        # self.vdo = parent_block.vdo   'vdo',
+        (int_fl_bl, int_fl_li, pstr, align) = \
+            struct_0C_S5_BRANDS.unpack(parent_block.read(ptr, struct_0C_S5_BRANDS.size))
+        if align:
+            raise ValueError(f"align {align} in POI_BRAND")
+        if int_fl_bl:
+            self.fl_0x11_chidx_POIs = FAR_LIST(self._raw[0:8], parent_block.vdo)
+            self.name = parent_block.read_str(pstr)
+            self.chidx_POIs = parent_block.vdo.get_ch_idxs(self.fl_0x11_chidx_POIs)
+        else:
+            self.fl_0x11_chidx_POIs = None
+            self.name = ''
+            self.chidx_POIs = {}
+
+    def __repr__(self) -> str:
+        ''' View while debug value '''
+        return f"{self.name.upper()} \t{self.fl_0x11_chidx_POIs}"
+
 # ===============================================
 
 

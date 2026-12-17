@@ -31,10 +31,13 @@ struct_CH_IDX = struct.Struct(">LcBLH")  # BLADDR(4) + char(1) + is_out(1) + LIS
 struct_ADDR_BRIF = struct.Struct(">HBBHH")
 struct_4WORD = struct.Struct(">HHHH")
 # 0x0c type
-struct_MORE_0C = struct.Struct(">LLLLHHL")
+struct_0C_S1_MORE = struct.Struct(">LLLLHHL")
+struct_0C_S5_BRANDS = struct.Struct(">LLHH")
 # 0x0e type
 struct_0E_MORE = struct.Struct(">HBBxx")
 struct_0E_ADDITIONAL_INFO = struct.Struct(">LLHHHHLL")
+#
+
 
 # Бинарный DWORD 0
 ZERO_DWORD = b'\x00' * 4

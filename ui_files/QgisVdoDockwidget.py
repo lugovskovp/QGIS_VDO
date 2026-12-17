@@ -523,7 +523,7 @@ class QgisVdoDockwidget(QtWidgets.QDockWidget, FORM_CLASS):  # type: ignore
         # слой по соответствию типа block, а не текущий
         scale_group = self._getScaleGroup(targetScale)
         if targetScale == 1:     # sc1 -> block 06 - spatial index POI
-            layer_poi = getLayer(scale_group, NAME_LAYER_POI)
+            layer_poi = getLayer(scale_group, NAME_LAYER_POI, '_tiles')
             pois = list(block.get_all_items_extended())
             DrawPacketPOIs(pois, layer_poi)
             # del layer_poi

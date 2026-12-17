@@ -57,8 +57,8 @@ def test_poi_category_successful_initialization():
     assert isinstance(poi_cat.fl_0x11_chidx_POIs, FAR_LIST)
     assert poi_cat.fl_0x11_chidx_POIs.vdo is mock_vdo
     assert poi_cat.poi_type == en_POI_CAT.Gas_station
-    assert poi_cat.li_addinfo.ptr == 0x0A50
-    assert poi_cat.li_addinfo.cnt == 2
+    assert poi_cat.li_brands.ptr == 0x0A50
+    assert poi_cat.li_brands.cnt == 2
     assert poi_cat.size == 12
     assert len(poi_cat._raw) == 12
 
@@ -95,4 +95,5 @@ def test_poi_category_slots_optimization():
 
 def test_poi_category_slots_contract():
     """Проверяем точное совпадение контракта слотов класса."""
-    assert set(POI_CATEGORY.__slots__) == {'vdo', 'fl_0x11_chidx_POIs', 'poi_type', 'li_addinfo', '_chidx_POIs'}
+    assert set(POI_CATEGORY.__slots__) == \
+        {'vdo', 'fl_0x11_chidx_POIs', 'poi_type', 'li_brands', '_chidx_POIs', 'brands'}

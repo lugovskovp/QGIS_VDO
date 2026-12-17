@@ -51,9 +51,9 @@ def test_addr_brif_init_with_alias():
     """4.5 POI_BRIF с is_alias=1"""
     raw = bytes([0x00, 0x01, 0x13, 0x01, 0x00, 0x00, 0x00, 0x00])
     brif = BRIF_ADDR(raw, VDO_FILE())
-    assert brif.is_non_askii_alias == 1
-    assert brif.is_another_lang_synonim == 2
-    assert brif.is_shifted_name == 16
+    assert brif.is_non_askii_alias is True
+    assert brif.is_another_lang_synonim is True
+    assert brif.is_shifted_name is True
 
 
 def test_addr_brif_repr():

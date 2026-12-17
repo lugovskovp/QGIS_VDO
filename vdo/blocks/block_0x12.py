@@ -240,8 +240,23 @@ if __name__ == '__main__':
     bla = BLADDR(b'\x00\x00\x00\x01', vdo)
 
     tos = block_0x12(bla)
-    li0 = tos.list(b'\x01\x00\x00\x10')
-    li_WORLD_SCALES = tos.list(OFFSET_LIST_PTR_07_LST_WORLD_SCALES)
+
+    from QGIS_VDO.vdo.datatypes import LIST
+    li0 = LIST(b'\x01\x00\x00\x10')
+    li_WORLD_SCALES = tos.read_list(OFFSET_LIST_PTR_07_LST_WORLD_SCALES)
+
+    # v30: T = LIST(jffset_0x28), OFFSET_SEEMS_LIKE_HUFFMAN_WEIGHTS
+    T = {}
+    li_t = LIST(tos.read(OFFSET_SEEMS_LIKE_HUFFMAN_WEIGHTS, 4))
+    offset = li_t.ptr
+    for c in range(li_t.cnt):
+        k = tos.ushort(offset)
+        v = tos.ushort(offset + 2)
+        key = f"0x{k:02X}"
+        T[key] = v
+        offset += 4
+
+    print(T)
 
     ba0x13 = tos.bladdr_bibliogr
     ba0x07 = tos.bladdr_scales

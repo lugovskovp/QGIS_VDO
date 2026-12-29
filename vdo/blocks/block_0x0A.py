@@ -23,9 +23,6 @@ from QGIS_VDO.vdo.enums import en_TeleAtlasRegion   # en_CARINET_LANGUAGE, en_PO
 from QGIS_VDO.vdo.consts import struct_WORD
 
 
-OFFSET_S3 = 0x14
-
-
 # -------------------------------------------------------------------------
 
 class block_0x0A(ADDRESS):
@@ -36,7 +33,7 @@ class block_0x0A(ADDRESS):
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
-        self.lis3_poicat = self.read_list(OFFSET_S3)
+        self.lis3_poicat = self.toc_li(3)       # OFFSET_S3 = 0x14
 
     def _make_brif(self, buffer: bytearray) -> BRIF_0x0A:
         """Фабричный метод: создаёт BRIF_0xA из буфера."""

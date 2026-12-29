@@ -21,12 +21,12 @@ from QGIS_VDO.vdo.geotypes import (MAP_AREA,
 from QGIS_VDO.vdo.bitstream import bitstream
 
 
-OFFSET_LI_GEOCATEGORY = 0x08    # geodata types (categories)
-OFFSET_LI_GEOSHAPE = 0x0c       # гео SHAPES - замкнутые полигоны
-OFFSET_LI_GEOLINE = 0x10        # линии
-OFFSET_LI_VERTEX = 0x14         # точки word, word
-OFFSET_LI_POI = 0x18            # poi`s`
-OFFSET_LI_TSTR = 0x1c           # ptrs read_tstr - индексы строк en_GEO_OBJ
+# OFFSET_LI_GEOCATEGORY = 0x08    # geodata types (categories)
+# OFFSET_LI_GEOSHAPE = 0x0c       # гео SHAPES - замкнутые полигоны
+# OFFSET_LI_GEOLINE = 0x10        # линии
+# OFFSET_LI_VERTEX = 0x14         # точки word, word
+# OFFSET_LI_POI = 0x18            # poi`s`
+# OFFSET_LI_TSTR = 0x1c           # ptrs read_tstr - индексы строк en_GEO_OBJ
 
 OFFSET_PACKED_DATA = 0x34  # ТИПЫ БЛОКОВ archived type_1_vdo_pack
                             # bmw ee bnl:  00 14 15 16 1c 1d 1e # noqa: 00 +sc4-11
@@ -56,11 +56,6 @@ class block_basegeo(block_base):
         vrtx_max_y =  map_area.v_size >> en_scale;
     }head;
     """
-
-    # shapes = []
-    # lines = []
-    # cats = []
-    # categ = {}
         
     def __init__(self, addr: BLADDR) -> None:   # noqa
         class toc:
@@ -79,12 +74,12 @@ class block_basegeo(block_base):
         # на сколько сдвинуть единицу координат в карте влево, чтобы получить порядок значений COORD
         self.shift_scale = self.ushort(OFFSET_SCALE)
         # таблица содержания
-        self.li_cat = self.read_list(OFFSET_LI_GEOCATEGORY)  # категории
-        self.li_shp = self.read_list(OFFSET_LI_GEOSHAPE)     # полигоны
-        self.li_lin = self.read_list(OFFSET_LI_GEOLINE)      # полилинии
-        self.li_vrtx = self.read_list(OFFSET_LI_VERTEX)      # x, y точек
-        self.li_poi = self.read_list(OFFSET_LI_POI)          # хз, что это, но это не POI
-        self.li_tstr = self.read_list(OFFSET_LI_TSTR)        # наименования на разных языках
+        self.li_cat = self.toc_li(0)    # (OFFSET_LI_GEOCATEGORY)  # категории
+        self.li_shp = self.toc_li(1)    # (OFFSET_LI_GEOSHAPE)     # полигоны
+        self.li_lin = self.toc_li(2)    # (OFFSET_LI_GEOLINE)      # полилинии
+        self.li_vrtx = self.toc_li(3)   # (OFFSET_LI_VERTEX)      # x, y точек
+        self.li_poi = self.toc_li(4)    # (OFFSET_LI_POI)          # хз, что это, но это не POI
+        self.li_tstr = self.toc_li(5)   # (OFFSET_LI_TSTR)        # наименования на разных языках
 
         # ---------------------------------------------------
         # self.write_raw(name="c:/temp/_packed_block.bin")
@@ -122,12 +117,12 @@ class block_basegeo(block_base):
         Returns:
             None
         """
-        self.toc.li_cat = self.read_list(OFFSET_LI_GEOCATEGORY)
-        self.toc.li_shp = self.read_list(OFFSET_LI_GEOSHAPE)
-        self.toc.li_lin = self.read_list(OFFSET_LI_GEOLINE)
-        self.toc.li_vrtx = self.read_list(OFFSET_LI_VERTEX)
-        self.toc.li_poi = self.read_list(OFFSET_LI_POI)
-        self.toc.li_tstr = self.read_list(OFFSET_LI_TSTR)
+        self.toc.li_cat = self.toc_li(0)
+        self.toc.li_shp = self.toc_li(1)
+        self.toc.li_lin = self.toc_li(2)
+        self.toc.li_vrtx = self.toc_li(3)
+        self.toc.li_poi = self.toc_li(4)
+        self.toc.li_tstr = self.toc_li(5)
         self.toc.START_TXT = self.toc.li_tstr.ptr + TSTR.size * self.toc.li_tstr.cnt
 
     def read_category(self, offset: int) -> GEO_CATEGORY:

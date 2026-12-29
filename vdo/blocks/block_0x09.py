@@ -7,12 +7,10 @@ from typing import Iterator, Tuple, Optional, Dict, List
 
 from QGIS_VDO.vdo.datatypes import BLADDR, PTR
 from QGIS_VDO.vdo.block_base import block_base
-from QGIS_VDO.vdo.geotypes import COORD     # , MULCOORD   # MULCOORD берем из модуля констант
-from QGIS_VDO.vdo.consts import struct_WORD, struct_UINT    # , MOST_SIGNIFICANT_BIT
+from QGIS_VDO.vdo.geotypes import COORD
+from QGIS_VDO.vdo.consts import struct_WORD, struct_UINT
 
 
-OFFSET_LIST_PTR = 0x08
-OFFSET_GEOBLOCKS = 0x0c
 OFFSET_FOLDER_SIZE = 0x10
 
 
@@ -37,8 +35,8 @@ class block_0x09(block_base):
     def __init__(self, bl_addr: BLADDR, origin: COORD, max: COORD) -> None:
         super().__init__(bl_addr)
 
-        self.li_items = self.read_list(OFFSET_LIST_PTR)
-        self.li_valid = self.read_list(OFFSET_GEOBLOCKS)
+        self.li_items = self.toc_li(0)  # (OFFSET_LIST_PTR)     OFFSET_LIST_PTR = 0x08
+        self.li_valid = self.toc_li(1)  # (OFFSET_GEOBLOCKS)    OFFSET_GEOBLOCKS = 0x0c
         self.item_side = self.uint(OFFSET_FOLDER_SIZE)
 
         self.origin = origin

@@ -205,7 +205,7 @@ class block_base(BYTESTRUCT):
 
     def read_li_str(self, ptr_list_str: int) -> str:
         li = self.read_list(ptr_list_str)
-        return bytes(self.read(li.ptr, li.cnt - 1)).decode('cp1250')
+        return bytes(self.read(li.ptr, li.cnt - 1)).decode('latin-1')
 
     def read_str(self, offset: int) -> str:
         # Быстрая отсечка для корректного нуля или None
@@ -219,6 +219,12 @@ class block_base(BYTESTRUCT):
             # Если пришла строка "0" или другой невалидный тип —
             # бизнес-логика гасит ошибку и безопасно отдает пустую строку
             raise TypeError("TypeError read_str")
+
+    def toc_li(self, n: int) -> LIST:
+        """
+        Return TOC list number n
+        """
+        return self.read_list(0x8 + n * 4)
 
     def write_raw(self, name: str = "_base_block.bin") -> None:    # no cov
         if not Path(name).parent.exists():

@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from QGIS_VDO.vdo.datatypes import LIST as LIST_TYPE    # , CH_IDX as CH_IDX_TYPE
 
 from QGIS_VDO.vdo.block_base import block_base
-from QGIS_VDO.vdo.datatypes import BLADDR, OFFSET_TOC       # CH_IDX,
+from QGIS_VDO.vdo.datatypes import BLADDR       # CH_IDX,
 from QGIS_VDO.vdo.consts import struct_UINT, struct_CH_IDX
 
 
@@ -46,7 +46,7 @@ class block_0x0B(block_base):
     def li_toc(self) -> LIST_TYPE:
         """LIST to table of contents (кэшированный)."""
         if self._li_toc_cache is None:
-            self._li_toc_cache = self.read_list(OFFSET_TOC)
+            self._li_toc_cache = self.toc_li(0)
         return self._li_toc_cache
 
     def get_ch_idxs(self, li: LIST) -> dict:

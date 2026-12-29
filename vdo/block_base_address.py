@@ -8,13 +8,11 @@ from __future__ import annotations  # Обязательно на самой п�
 from typing import Generator    # Iterator, TypeVar
 
 from QGIS_VDO.vdo.block_base import block_base
-from QGIS_VDO.vdo.datatypes import BYTESTRUCT, BLADDR, LIST, OFFSET_TOC   # VDO_FILE, FAR_LIST,
+from QGIS_VDO.vdo.datatypes import BYTESTRUCT, BLADDR, LIST  # OFFSET_TOC VDO_FILE, FAR_LIST,
 # from QGIS_VDO.vdo.geotypes import POI_CATEGORY
 from QGIS_VDO.vdo.enums import en_CARINET_LANGUAGE      # , en_POI_CAT, en_TeleAtlasRegion
 from QGIS_VDO.vdo.consts import struct_ADDR_BRIF
 
-
-OFFSET_S1 = 0x0c
 
 OFFSET_NEXT_BLADDR = 0x28
 OFFSET_PREV_BLADDR = 0x2C
@@ -28,8 +26,8 @@ class ADDRESS(block_base):
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
-        self.lis0_brif = self.read_list(OFFSET_TOC)
-        self.lis1_more = self.read_list(OFFSET_S1)
+        self.lis0_brif = self.toc_li(0)
+        self.lis1_more = self.toc_li(1)
 
     def _make_brif(self, buffer: bytearray) -> BRIF_ADDR:
         """Фабричный метод: создаёт BRIF из буфера. Переопределяется в потомках."""

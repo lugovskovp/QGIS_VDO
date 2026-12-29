@@ -24,9 +24,6 @@ from QGIS_VDO.vdo.consts import struct_0E_MORE, struct_0E_ADDITIONAL_INFO
 from QGIS_VDO.vdo.bitstream import bitstream
 
 
-OFFSET_S2 = 0x10
-
-
 # -------------------------------------------------------------------------
 
 class block_0x0E(ADDRESS):
@@ -38,7 +35,7 @@ class block_0x0E(ADDRESS):
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
-        self.lis2_addinfo = self.read_list(OFFSET_S2)
+        self.lis2_addinfo = self.toc_li(2)         # OFFSET_S2 = 0x10
         self.bladdr_0e_next = self.read_bladdr(OFFSET_NEXT_BLADDR)
         self.bladdr_0e_prev = self.read_bladdr(OFFSET_PREV_BLADDR)
         # check always zero  header places

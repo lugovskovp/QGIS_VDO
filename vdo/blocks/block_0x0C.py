@@ -53,9 +53,9 @@ class block_0x0C(ADDRESS):
 
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
-        self.lis3_poicat = self.read_list(toc_offset(3))
-        self.lis5_ = self.read_list(toc_offset(5))      # vdo30 == 0
-        self.lis7_ = self.read_list(toc_offset(7))      # vdo30 != 0
+        self.lis3_poicat = self.toc_li(3)
+        self.lis5_ = self.toc_li(5)      # vdo30 == 0
+        self.lis7_ = self.toc_li(7)      # vdo30 != 0
 
     def read_item(self, brif: BRIF_ADDR) -> CITY_INFO:
         """

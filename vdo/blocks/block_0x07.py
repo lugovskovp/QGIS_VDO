@@ -43,9 +43,7 @@ from QGIS_VDO.vdo.datatypes import BYTESTRUCT, BLADDR, VDO_FILE, LIST
 from QGIS_VDO.vdo.geotypes import COORD
 from QGIS_VDO.vdo.blocks import block_0x08
 
-OFFSET_LI_POI = 0x08
-OFFSET_LI_TERR_DIVISIONS = 0x0C
-OFFSET_LI_COUNTRY_LIST = 0x10
+
 SCALES_COUNT = 12
 
 
@@ -261,7 +259,7 @@ class block_0x07(block_base):
         if self.vdo.dbrev == 34:
             OFFSET_SCALES = 0x14
             SIZE_SCALE = 0x1C
-            self._li_countries = self.read_list(OFFSET_LI_COUNTRY_LIST)
+            self._li_countries = self.toc_li(2)      # OFFSET_LI_COUNTRY_LIST = 0x10
         elif self.vdo.dbrev == 30:    # 30
             OFFSET_SCALES = 0x10
             SIZE_SCALE = 0x18
@@ -269,8 +267,8 @@ class block_0x07(block_base):
         else:
             raise ValueError(f"dbrev: {self.vdo.dbrev} must be in [30, 34]")
 
-        self._li_POI_cat = self.read_list(OFFSET_LI_POI)
-        self._li_country_divisions = self.read_list(OFFSET_LI_TERR_DIVISIONS)
+        self._li_POI_cat = self.toc_li(0)            # OFFSET_LI_POI = 0x08
+        self._li_country_divisions = self.toc_li(1)  # OFFSET_LI_TERR_DIVISIONS = 0x0C
 
         # scales array
         self.scales: list[SCALE] = []

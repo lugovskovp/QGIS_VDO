@@ -72,3 +72,13 @@ CRS_PROJECTION_STRING = "PROJ4:+proj=longlat +lon_0=100 +datum=WGS84 +no_defs"
 
 # старший знаковый бит
 MOST_SIGNIFICANT_BIT = 0x80000000           # hi bit =1 -> minus val.
+
+
+"""
+
+, **`` bytes** ()
+
+
+T[0x32]     28 on DB-REL 34, 20 on DB-REL 22    Type `0x06` — POI Record
+
+"""

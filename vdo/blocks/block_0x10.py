@@ -3,16 +3,19 @@
 block_0x10
 перечень POI, POI list
 PREAMBULA_BLOCK = 0x30 - размер заголовка
-S0_BRIFS - краткая информация
-S1_MORE - детальная информация
-S4_FAR - отсылка к точке роутинга
+    S0_BRIFS - краткая информация
+    S1_MORE - детальная информация
+    S4_FAR - отсылка к точке роутинга
+    lis2, lis3, lis5, lis6, lis7 = 0
+    bladdr_next_0x10
+    bladdr_prev_0x10
 
 Сам по себе не используется, является справочником для
 a) 0x07 -> 0x09 -> 0x08 -> 0x06 -> 0x10
 b) 0x0b -> 0x0a -> 0x10 poi countris
 c) 0x0d -> 0x0c -> 0x10 poi cities
-d) 0x0f -> 0x0e -> 0x10 poi streets?
-???e) 0x0? -> 0x11 -> 0x10 ??? houses?
+d) 0x0f -> 0x0e -> 0x10 poi streets???????
+???e) 0x0? -> 0x11 -> 0x10 ??? houses??????
 """
 from __future__ import annotations
 
@@ -125,26 +128,6 @@ class block_0x10(ADDRESS):
             ptr += 8
         return poi
 
-    # -------------------------------------------------------
-
-    # def get_all_brifs(self) -> Iterator[BRIF_0x10]:
-        # """
-        # 0x00   2   NAME_PTR
-        # 0x02   1    is_alias flag (0/1)
-        # 0x03   1    en_CARINET_LANGUAGE.value
-        # 0x04   2   LOCALITY_PTR  or 0; shown after the post-town initial ("S.-LOCALITY")
-        # 0x06   2   DETAIL_PTR    byte offset of an S1 record
-        # """
-        # # ptr = self.lis0_brif.ptr
-        # for brif in self.iter_brifs(self.lis0_brif):
-        #     yield brif
-        # in range(self.lis0_brif.cnt):
-        #     brif = BRIF_0x10(self._raw[ptr: ptr + BRIF_0x10.size], self)
-        #     brif.name = self.read_str(brif._pstr_name)
-        #     brif.location = self.read_str(brif._pstr_location)
-        #     ptr += BRIF_0x10.size
-        #     yield brif
-
 
 class BRIF_0x10(BRIF_ADDR):
     """
@@ -204,7 +187,7 @@ class MORE_INFO_POI_DETAILS(MORE_INFO):
 
         # if (self.zero1 and self.zero1 != 1) or zero2 or zero3:
         # NotImplementedError: POI_DETAILS z1: 0, z2: 0, z3: 65536
-        # 10.MRE_13_14 0xAE5401
+        # MRE_13_14 0xAE5401
         if (self.zero1 and self.zero1 != 1) or zero2 or zero3 not in [0, 65536]:  # pragma: no cover
             raise NotImplementedError(f"POI_DETAILS z1: {self.zero1}, z2: {zero2}, z3: {zero3}")
         self.li_road = LIST(struct_LIST.pack(road_ptr, road_cnt))

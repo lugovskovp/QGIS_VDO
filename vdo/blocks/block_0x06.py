@@ -1,8 +1,14 @@
 """
-# noqa:
-POI индекс геопокрытия
+POI spatial index block.
+POI индекс геопокрытия, Часто отсутствует в 07, где ес ть (ru30, mre34) - все итемы - населенные пункты
+
 from 0x07 scale1
 block_0x07 scales[1] -> block_0x06 -> block_0x10
+
+PREAMBULA_BLOCK = 0x20 - размер заголовка:
+    BLHEAD      LIST S0_    LIST S1_const_zero?
+    MAP_AREA area
+
 """
 
 from typing import TYPE_CHECKING, Iterator

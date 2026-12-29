@@ -2,37 +2,21 @@
 """
 BIBLIOGR = 0x13
 
-typedef struct{
-    BL_HEAD head; // заголовок
-// local size-offset для LIST
-    local ushort size <format=hex, hidden=true> = head.addr.size * 0x800; // size of this block
-    local uint   offset < hidden=true> = head.addr.offset;     // absolute block offset
-    if(head.is_compressed){
-        DWORD   q[4]<bgcolor=cLtPurple>;
-        break;
-    }
-    LIST data;
-    LIST coord;
-
-//:data
-    CONST_S hex0001(1);
-    WORD db_ver <comment="=bibliogr.DB-REL  (30/34) ex unkn_1Eh_or_22h", bgcolor=cLtBlue, fgcolor=cYellow>;
-    LIST   chr_label; // cnt = chrs + \0?
-    LIST   chr_descr; // description string
-//:coord
-   // CONST_I c1(0x69f6bc7); CONST_I c2(0xd3ed78e); //DWORD   dec111111111, dec222222222
-   // CONST_I c3(0x13de4355); CONST_I c4(0x1a7daf1c); //DWORD   dec333333333, dec444444444
-    LON_LAT corner_bott_left, corner_upper_right;
-    
-    CONST_S hex0001(1);
-    CONST_S hex0001(1);
-    WORD db_ver_again <comment="=bibliogr.DB-REL  (30/34) ex unkn_1Eh_or_22h", bgcolor=cLtBlue, fgcolor=cYellow>;
-    LIST   chr_all_least_str;
-    CONST_S align(0);
-    
-    char label[chr_label.cnt]<bgcolor=cLtGreen, fgcolor=cBlue>;
-    char description[chr_descr.cnt]<bgcolor=cLtGreen, fgcolor=cBlue>;
-    char all_info[chr_all_least_str.cnt]<bgcolor=cLtGreen, fgcolor=cBlue>;
+    0:  BL_HEAD head; // заголовок
+    8:  LIST info;
+    0c: LIST coord;
+    10: short const 0001
+    12: short DB-REL            (30/34) ex unkn_1Eh_or_22h"
+    14: li_str_label
+    18: li_str_description
+    1c: QWORD const area
+        // CONST_I c1(0x69f6bc7); CONST_I c2(0xd3ed78e); //DWORD   dec111111111, dec222222222
+        // CONST_I c3(0x13de4355); CONST_I c4(0x1a7daf1c); //DWORD   dec333333333, dec444444444
+    2c: DWORD const 0001 0001
+    30: short DB-REL
+    32: li_full_info
+    36: short zero_const
+    38: ....... str_data
 
 """
 
@@ -45,18 +29,17 @@ OFFSET_LIST_STR_DESCRIPTION = 0x18
 OFFSET_LIST_STR_INFORMATION = 0x32
 OFFSET_MAP_AREA = 0x1c
 
-# '069F6BC70D3ED78E  13DE43551A7DAF1C   00010001' - константа
-# '069F6BC70D3ED78E  13DE43551A7DAF1C   00010001'
-
 
 class block_0x13(block_base):
     '''
     class BlockType(enum.Enum):    BIBLIOGR = 0x13
     '''
-    __slots__ = ('str_label', 'str_description', 'str_information', 'coverage')
+    __slots__ = ('lis0_info', 'lis1_area', 'str_label', 'str_description', 'str_information', 'coverage')
                  
     def __init__(self, bl_addr: BLADDR) -> None:
         super().__init__(bl_addr)
+        self.lis0_info = self.toc_li(0)     # list to overall info: DB-REL, li_label, li_description
+        self.lis1_area = self.toc_li(1)     # list to coverage area
 
         self.str_label = self.read_li_str(OFFSET_LIST_STR_LABEL)
         self.str_description = self.read_li_str(OFFSET_LIST_STR_DESCRIPTION)
@@ -129,65 +112,3 @@ if __name__ == '__main__':  # pragma: no cover
     #       3.  oem:                      opel
 
     pass
-
-# -------------------------------------------------------------------------
-
-'''
-# noqa: E501
-//--- 010 Editor v13.0.1 Binary Template//      File: vdo_0x13.b
-40.000004N, 9.999998W   https://www.openstreetmap.org/#map=19/40.000004/-9.999998  06 9f 6b c7
-0020:  0d 3e d7 8e
-80.000008N, 30.000008E  https://www.openstreetmap.org/#map=19/80.000008/30.000008 13 de 43 55 1a 7d af 1c
-// --------------------------------------------------------------------
-//{
-typedef struct{
-    BL_HEAD head; // заголовок
-// local size-offset для LIST
-    local ushort size <format=hex, hidden=true> = head.addr.size * 0x800; // size of this block
-    local uint   offset < hidden=true> = head.addr.offset;     // absolute block offset
-    if(head.is_compressed){
-        DWORD   q[4]<bgcolor=cLtPurple>;
-        break;
-    }
-    LIST data;
-    LIST coord;
-//:data
-    CONST_S hex0001(1);
-    WORD db_ver <comment="=bibliogr.DB-REL  (30/34) ex unkn_1Eh_or_22h", bgcolor=cLtBlue, fgcolor=cYellow>
-    LIST   chr_label; // cnt = chrs + \0?
-    LIST   chr_descr; // description string
-//:coord
-    // CONST_I c1(0x69f6bc7); CONST_I c2(0xd3ed78e); //DWORD   dec111111111, dec222222222
-    // CONST_I c3(0x13de4355); CONST_I c4(0x1a7daf1c); //DWORD   dec333333333, dec444444444
-    LON_LAT corner_bott_left, corner_upper_right;
-    CONST_S hex0001(1);
-    CONST_S hex0001(1);
-    WORD db_ver_again <comment="=bibliogr.DB-REL  (30/34) ex unkn_1Eh_or_22h", bgcolor=cLtBlue, fgcolor=cYellow>;
-    LIST   chr_all_least_str;
-    CONST_S align(0);
-    
-    char label[chr_label.cnt]<bgcolor=cLtGreen, fgcolor=cBlue>;
-    char description[chr_descr.cnt]<bgcolor=cLtGreen, fgcolor=cBlue>;
-    char all_info[chr_all_least_str.cnt]<bgcolor=cLtGreen, fgcolor=cBlue>;
-
-}BT_0x13<read=Read_BT_0x13>;
-
-string Read_BT_0x13(BT_0x13 &a ){
-    local string s;
-    if(a.head.is_compressed){
-        SPrintf(s, "Block 0x13 compressed. STOP parsing!");
-        SPrintf(s, "%08X %08X %08X %08X", a.q[0], a.q[1], a.q[2], a.q[3]);
-    }else{
-        SPrintf(s, "DB ver. %i (0x%x) %s, %s", a.db_ver, a.db_ver,
-            a.label, a.description);
-    }
-    return s;
-}
-// --------------------------------------------------------------------
-
-#endif
-/*
-78daed51
-
-*/
-'''

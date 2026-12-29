@@ -30,7 +30,6 @@ from QGIS_VDO.vdo.geotypes import COORD         # , MULCOORD
 from QGIS_VDO.vdo.consts import struct_UINT     # , struct_2UINT, MOST_SIGNIFICANT_BIT
 
 
-OFFSET_LIST_FOLDEFS = 0x08
 OFFSET_FOLDER_SIZE = 0x0c
 
 
@@ -54,7 +53,7 @@ class block_0x08(block_base):
         # origin - начало координат
         super().__init__(bl_addr)
 
-        self.li_items = self.read_list(OFFSET_LIST_FOLDEFS)
+        self.li_items = self.toc_li(0)          # OFFSET_LIST_FOLDEFS = 0x08
         self.item_side = self.uint(OFFSET_FOLDER_SIZE)
 
         # Сохраняем сырые signed int32 значения для корректной CarInDB-математики

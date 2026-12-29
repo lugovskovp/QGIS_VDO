@@ -48,8 +48,6 @@ from QGIS_VDO.vdo.consts import USHORT_BYTES_CNT, UINT_BYTES_CNT, DOUBLE_BYTES_C
 # from .geotypes import COORD     # cannot import name 'BYTESTRUCT' from partially initialized module '
 
 
-OFFSET_TOC = 0x08
-
 DEFAULT_DB_REVISION = 0x1e          # 30
 DEFAULT_DB_SUBREL = 9               # [8, 9]
 DEFAULT_ONE_SEG_SIZE = 0x800

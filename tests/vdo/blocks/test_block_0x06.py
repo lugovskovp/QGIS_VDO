@@ -209,17 +209,17 @@ def test_block_06_area(block_06_fixture):
 
 
 def test_block_06_s0_list(block_06_fixture):
-    """3.2 s0_li_items имеет верные ptr/cnt"""
+    """3.2 lis0_items имеет верные ptr/cnt"""
     block, _ = block_06_fixture
 
-    assert block.s0_li_items is not None
-    assert hasattr(block.s0_li_items, 'ptr')
-    assert hasattr(block.s0_li_items, 'cnt')
-    assert block.s0_li_items.cnt > 0
-    assert block.s0_li_items.ptr > 0
+    assert block.lis0_items is not None
+    assert hasattr(block.lis0_items, 'ptr')
+    assert hasattr(block.lis0_items, 'cnt')
+    assert block.lis0_items.cnt > 0
+    assert block.lis0_items.ptr > 0
 
     # ptr должен указывать на данные внутри блока (после заголовка)
-    assert block.s0_li_items.ptr >= OFFSET_S0_ITEMS
+    assert block.lis0_items.ptr >= OFFSET_S0_ITEMS
 
 
 # ======================================================================

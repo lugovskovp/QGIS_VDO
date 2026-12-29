@@ -39,16 +39,16 @@ class block_0x06(block_base):
     LIST S1_const_zero?
     MAP_AREA area
     """
-    __slots__ = ("s0_li_items", "area")
+    __slots__ = ("lis0_items", "area")
 
     def __init__(self, bladdr: BLADDR) -> None:
         super().__init__(bladdr)
 
-        self.s0_li_items = self.read_list(OFFSET_S0_ITEMS)
+        self.lis0_items = self.read_list(OFFSET_S0_ITEMS)
         self.area = MAP_AREA(self.read(OFFSET_MAP_AREA, MAP_AREA.size))
         zero = self.uint(OFFSET_S1_ZERO)
         if zero:
-            raise NotImplementedError(f"Not zero: {zero}")
+            raise NotImplementedError(f"lis1 is not zero: {zero}")
 
     def get_all_items_extended(self) -> Iterator[POI_ITEM]:
         """
@@ -78,8 +78,8 @@ class block_0x06(block_base):
         - offset += size вместо умножения в цикле
         - Кэширование base_hlon/base_hlat вне цикла
         """
-        base_ptr = self.s0_li_items.ptr
-        cnt = self.s0_li_items.cnt
+        base_ptr = self.lis0_items.ptr
+        cnt = self.lis0_items.cnt
         size = POI_ITEM.size
         
         # Один zero-copy срез всего массива POI
